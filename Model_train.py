@@ -17,14 +17,13 @@ SEED = 123
 
 # デバイスの割り当て
 device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
-print(device)
 
 # PyTorch乱数固定用
 def torch_seed(seed=SEED):
     torch.manual_seed(seed)
     torch.cuda.manual_seed(seed)
     torch.backends.cudnn.deterministic = True
-    torch.use_deterministic_algorithms = True
+    torch.use_deterministic_algorithms(True, warn_only=True)
 
 def gaussian_kernel(a, b):
     dim1_1, dim1_2 = a.shape[0], b.shape[0]
@@ -447,7 +446,6 @@ def Loss_VAE(
 
     return val_loss_history.numpy()
 
-from tqdm import tqdm
 def Save_output_model(
     model,
     modelfile,
@@ -456,6 +454,8 @@ def Save_output_model(
     save_filenames,
     save_recon=None,
 ):
+    from tqdm import tqdm
+
     print(modelfile)
     # Create empty lists to store reconstructed images and spectra
     recon_list = []

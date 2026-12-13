@@ -14,7 +14,6 @@ SEED = 123
 
 # デバイスの割り当て
 device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
-print(device)
 
 
 class Image_CVAE(nn.Module):
@@ -551,22 +550,22 @@ class Spectra_VAE(nn.Module):
         )
 
     def reparameterize(self, z_mean, z_log_var):
-        epsilon = torch.randn(z_mean.shape).to(device)
+        epsilon = torch.randn_like(z_mean)
         z = z_mean + torch.exp(z_log_var / 2) * epsilon
         return z
 
     def forward(self, x):
 
-        x = self.encoder(x).to(device)
+        x = self.encoder(x)
 
         #平均 μ
-        mean = self.mean(x).to(device)
+        mean = self.mean(x)
         # log σ^2
-        log_var = self.log_var(x).to(device)
+        log_var = self.log_var(x)
 
-        z = self.reparameterize(mean,log_var).to(device)
+        z = self.reparameterize(mean,log_var)
 
-        x = self.decoder(z).to(device)
+        x = self.decoder(z)
 
         return x, mean, log_var, z
 
@@ -669,25 +668,25 @@ class Spectra_CVAE(nn.Module):
             nn.Linear(4028,4000) 
         )
     def reparameterize(self, z_mean, z_log_var):
-        epsilon = torch.randn(z_mean.shape).to(device)
+        epsilon = torch.randn_like(z_mean)
         z = z_mean + torch.exp(z_log_var / 2) * epsilon
         return z
 
     def forward(self, x, label):
 
         x = self.encoder(x)
-        x_new = torch.cat([x,label],dim = 1).to(device)
+        x_new = torch.cat([x,label],dim = 1)
 
         #mean μ
-        mean = self.mean(x_new).to(device)
+        mean = self.mean(x_new)
 
         # log σ^2
-        log_var = self.log_var(x_new).to(device)
+        log_var = self.log_var(x_new)
 
-        z = self.reparameterize(mean,log_var).to(device)
+        z = self.reparameterize(mean,log_var)
 
-        z_new = torch.cat([z,label],dim = 1).to(device)
+        z_new = torch.cat([z,label],dim = 1)
 
-        x = self.decoder(z_new).to(device)
+        x = self.decoder(z_new)
 
         return x, mean, log_var, z
