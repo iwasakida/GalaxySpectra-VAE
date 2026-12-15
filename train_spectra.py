@@ -20,7 +20,7 @@ from Model_train import KL_Loss
 
 
 class SpectraDataset(Dataset):
-    def __init__(self, spectra_path, condition_path=None):
+    def __init__(self, spectra_path, condition_path=None, mask_path=None):
         self.spectra = np.load(spectra_path, mmap_mode="r", allow_pickle=False)
         if (
             self.spectra.ndim != 2
@@ -48,14 +48,32 @@ class SpectraDataset(Dataset):
                     f"{condition_path}: condition contains NaN or infinity"
                 )
 
+        self.mask = None
+        if mask_path is not None:
+            self.mask = np.load(mask_path, mmap_mode="r", allow_pickle=False)
+            if self.mask.shape != self.spectra.shape or self.mask.dtype != np.bool_:
+                raise ValueError(
+                    f"{mask_path}: expected a Boolean mask shaped like the spectra"
+                )
+            for start in range(0, len(self.spectra), 4096):
+                if not self.mask[start : start + 4096].any(axis=1).all():
+                    raise ValueError(
+                        f"{mask_path}: at least one spectrum has no valid bins"
+                    )
+
     def __len__(self):
         return len(self.spectra)
 
     def __getitem__(self, index):
         spectra = np.array(self.spectra[index], dtype=np.float32)
-        return (
+        inputs = (
             (spectra,) if self.condition is None else (spectra, self.condition[index])
         )
+        if self.mask is None:
+            return inputs
+        mask = np.array(self.mask[index])
+        spectra[~mask] = 0
+        return (*inputs, mask)
 
 
 def run_epoch(model, loader, device, alpha, beta, optimizer=None):
@@ -67,8 +85,14 @@ def run_epoch(model, loader, device, alpha, beta, optimizer=None):
             inputs = tuple(tensor.to(device) for tensor in batch)
             if training:
                 optimizer.zero_grad(set_to_none=True)
-            reconstruction, mean, log_var, _ = model(*inputs)
-            mse = F.mse_loss(reconstruction, inputs[0])
+            if loader.dataset.mask is None:
+                reconstruction, mean, log_var, _ = model(*inputs)
+                mse = F.mse_loss(reconstruction, inputs[0])
+            else:
+                *observations, mask = inputs
+                reconstruction, mean, log_var, _ = model(*observations)
+                squared_error = (reconstruction - observations[0]).square()
+                mse = (squared_error.masked_fill(~mask, 0).sum(1) / mask.sum(1)).mean()
             kl = KL_Loss(mean, log_var)
             loss = alpha * mse + beta * kl
             if not torch.isfinite(loss):
@@ -93,6 +117,14 @@ def parse_args(require_condition=None):
     )
     parser.add_argument("--train-condition", type=Path)
     parser.add_argument("--validation-condition", type=Path)
+    parser.add_argument(
+        "--test", type=Path, help="held-out spectra evaluated after model selection"
+    )
+    parser.add_argument("--test-condition", type=Path)
+    for split in ("train", "validation", "test"):
+        parser.add_argument(
+            f"--{split}-mask", type=Path, help="Boolean array, true for observed bins"
+        )
     parser.add_argument(
         "--output-dir", type=Path, required=True, help="directory for a new run"
     )
@@ -119,6 +151,19 @@ def parse_args(require_condition=None):
         parser.error(
             "use 3-1-train-CVAE.py or train_spectra.py for conditional training"
         )
+    if args.test is None and (
+        args.test_condition is not None or args.test_mask is not None
+    ):
+        parser.error("--test is required when using test conditions or a test mask")
+    if args.test is not None and (args.test_condition is None) != (
+        args.train_condition is None
+    ):
+        parser.error("use --test-condition for CVAE only")
+    masks = [args.train_mask, args.validation_mask]
+    if args.test is not None:
+        masks.append(args.test_mask)
+    if any(mask is None for mask in masks) and any(mask is not None for mask in masks):
+        parser.error("provide masks for all splits or omit all masks")
     for name in ("latent_dim", "batch_size", "epochs", "patience"):
         if getattr(args, name) < 1:
             parser.error(f"--{name.replace('_', '-')} must be positive")
@@ -128,8 +173,13 @@ def parse_args(require_condition=None):
         parser.error(
             "--lr and --alpha must be finite and positive, --beta finite and nonnegative"
         )
-    if args.train.resolve() == args.validation.resolve():
-        parser.error("use separate arrays for training and validation")
+    paths = [
+        path.resolve()
+        for path in (args.train, args.validation, args.test)
+        if path is not None
+    ]
+    if len(paths) != len(set(paths)):
+        parser.error("use separate arrays for training, validation, and test")
     return args
 
 
@@ -141,8 +191,15 @@ def main(require_condition=None):
     device = torch.device(device_name)
     torch.manual_seed(args.seed)
 
-    training = SpectraDataset(args.train, args.train_condition)
-    validation = SpectraDataset(args.validation, args.validation_condition)
+    training = SpectraDataset(args.train, args.train_condition, args.train_mask)
+    validation = SpectraDataset(
+        args.validation, args.validation_condition, args.validation_mask
+    )
+    test = (
+        None
+        if args.test is None
+        else SpectraDataset(args.test, args.test_condition, args.test_mask)
+    )
     loader = DataLoader(training, batch_size=args.batch_size, shuffle=True)
     validation_loader = DataLoader(validation, batch_size=args.batch_size)
 
@@ -165,6 +222,7 @@ def main(require_condition=None):
         device=device_name,
         n_train=len(training),
         n_validation=len(validation),
+        n_test=len(test) if test is not None else 0,
         torch_version=torch.__version__,
     )
     (args.output_dir / "config.json").write_text(
@@ -210,6 +268,31 @@ def main(require_condition=None):
             if epoch - best_epoch >= args.patience:
                 break
     print(f"Best epoch: {best_epoch} (validation loss {best_loss:.6g})")
+    if test is not None:
+        model.load_state_dict(
+            torch.load(
+                args.output_dir / "best.pth", map_location="cpu", weights_only=True
+            )
+        )
+        torch.manual_seed(args.seed)
+        loss, mse, kl = run_epoch(
+            model,
+            DataLoader(test, batch_size=args.batch_size),
+            device,
+            args.alpha,
+            args.beta,
+        )
+        metrics = {
+            "best_epoch": best_epoch,
+            "n_test": len(test),
+            "loss": loss,
+            "mse": mse,
+            "kl": kl,
+        }
+        (args.output_dir / "test_metrics.json").write_text(
+            json.dumps(metrics, indent=2) + "\n"
+        )
+        print(f"Held-out test: {len(test):,} spectra, MSE={mse:.6g}")
 
 
 if __name__ == "__main__":

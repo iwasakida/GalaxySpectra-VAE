@@ -1,0 +1,92 @@
+{
+  "rank_aic": 3641,
+  "rank_bic": 975,
+  "highest_tested_rank": 4095,
+  "complete_case_counts": {
+    "train": 35843,
+    "validation": 4570,
+    "test": 4533
+  },
+  "candidate_ranks": {
+    "3": {
+      "rank": 3,
+      "train_n": 35843,
+      "input_bins": 4096,
+      "parameters": 16382,
+      "residual_variance": 0.3947975952228942,
+      "train_log_likelihood": -140475027.2400646,
+      "aic": 280982818.4801292,
+      "bic": 281121850.9343956,
+      "validation_n": 4570,
+      "validation_log_likelihood_per_bin": -1.0029777184287216,
+      "test_n": 4533,
+      "test_log_likelihood_per_bin": -0.9315728201787228,
+      "delta_aic": 108284810.82479453,
+      "delta_bic": 53581674.84763619
+    },
+    "4": {
+      "rank": 4,
+      "train_n": 35843,
+      "input_bins": 4096,
+      "parameters": 20475,
+      "residual_variance": 0.36183271461757305,
+      "train_log_likelihood": -134185481.93268104,
+      "aic": 268411913.86536208,
+      "bic": 268585683.2159362,
+      "validation_n": 4570,
+      "validation_log_likelihood_per_bin": -0.9875075927913654,
+      "test_n": 4533,
+      "test_log_likelihood_per_bin": -0.9122849303164338,
+      "delta_aic": 95713906.21002743,
+      "delta_bic": 41045507.129176766
+    },
+    "6": {
+      "rank": 6,
+      "train_n": 35843,
+      "input_bins": 4096,
+      "parameters": 28658,
+      "residual_variance": 0.346819120487575,
+      "train_log_likelihood": -131234858.08519877,
+      "aic": 262527032.17039755,
+      "bic": 262770249.8528763,
+      "validation_n": 4570,
+      "validation_log_likelihood_per_bin": -0.9608126435993128,
+      "test_n": 4533,
+      "test_log_likelihood_per_bin": -0.896210114991317,
+      "delta_aic": 89829024.5150629,
+      "delta_bic": 35230073.76611689
+    },
+    "8": {
+      "rank": 8,
+      "train_n": 35843,
+      "input_bins": 4096,
+      "parameters": 36837,
+      "residual_variance": 0.34117843486510213,
+      "train_log_likelihood": -130158990.1670423,
+      "aic": 260391654.3340846,
+      "bic": 260704286.40085375,
+      "validation_n": 4570,
+      "validation_log_likelihood_per_bin": -0.9553668150931696,
+      "test_n": 4533,
+      "test_log_likelihood_per_bin": -0.8879838945468935,
+      "delta_aic": 87693646.67874995,
+      "delta_bic": 33164110.314094335
+    },
+    "16": {
+      "rank": 16,
+      "train_n": 35843,
+      "input_bins": 4096,
+      "parameters": 69513,
+      "residual_variance": 0.3303443617181567,
+      "train_log_likelihood": -128201367.43231584,
+      "aic": 256541760.86463168,
+      "bic": 257131710.9924196,
+      "validation_n": 4570,
+      "validation_log_likelihood_per_bin": -0.9477164227581418,
+      "test_n": 4533,
+      "test_log_likelihood_per_bin": -0.8834050950069259,
+      "delta_aic": 83843753.20929703,
+      "delta_bic": 29591534.905660182
+    }
+  }
+}

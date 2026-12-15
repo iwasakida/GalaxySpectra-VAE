@@ -1,0 +1,35 @@
+{
+  "max_difference_from_catalog_pc": 4.76837158203125e-07,
+  "blue_cutoff_on_shifted_grid_A": 4999.739583333334,
+  "all_pc_blue_share_on_shifted_grid_by_seed": [
+    0.43105051607885836,
+    0.4437459369569444
+  ],
+  "all_pc_strictly_below_5000_share_by_seed": [
+    0.4226600839022504,
+    0.4435218901599612
+  ],
+  "all_pc_5000_crossing_band_share_by_seed": [
+    0.0894919831920929,
+    0.0892202560380048
+  ],
+  "primary_target_count": 192,
+  "shifted_target_count": 96,
+  "distinct_training_references": 3029,
+  "max_additivity_error": [
+    6.66168489260599e-08,
+    8.34115780889988e-08
+  ],
+  "median_reference_gap_fraction": 0.0023956298828125,
+  "max_reference_gap_fraction": 0.00341796875,
+  "median_target_match_distance": {
+    "median_abs_delta_z": 0.0015155885356163204,
+    "median_abs_delta_log_snr": 0.021710894622090075,
+    "median_abs_delta_log_scale": 0.023758045075451067
+  },
+  "all_pc_below_5000_share_by_seed": [
+    0.4680190342872833,
+    0.4887431158230593
+  ],
+  "example_targetid": 39628453468705393
+}

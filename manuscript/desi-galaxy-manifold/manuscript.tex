@@ -1,0 +1,231 @@
+\documentclass[11pt]{article}
+\usepackage[letterpaper,margin=0.88in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype,amsmath,amssymb,graphicx,booktabs,tabularx}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[dvipsnames]{xcolor}
+\usepackage[sort&compress,numbers]{natbib}
+\usepackage[colorlinks=true,allcolors=MidnightBlue]{hyperref}
+\hypersetup{pdftitle={A Six-Dimensional Representation of Nearby Galaxy Spectra with DESI},pdfauthor={Daiki Iwasaki}}
+\setlength{\parskip}{0.28em}
+\setlength{\parindent}{1.15em}
+\setcounter{topnumber}{3}
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\textfraction}{0.07}
+\newcommand{\AAu}{\text{\AA}}
+\newcommand{\oii}{[\mathrm{O\,II}]}
+\newcommand{\oiii}{[\mathrm{O\,III}]}
+\newcommand{\nii}{[\mathrm{N\,II}]}
+\newcommand{\ha}{\mathrm{H}\alpha}
+\newcommand{\hb}{\mathrm{H}\beta}
+\newcommand{\dn}{D_{\mathrm n}(4000)}
+\newcommand{\lpd}{\mathrm{LPD}}
+\title{\bfseries A Six-Dimensional Representation of Nearby Galaxy Spectra with DESI}
+\author{Daiki Iwasaki}
+\date{}
+\begin{document}
+\maketitle
+\vspace{-1.4em}
+\begin{abstract}
+We estimate how many latent coordinates describe the normalized optical spectra of nearby galaxies and examine their physical interpretation. We fit variational autoencoders with 3, 4, 6, 8, and 16 latent dimensions to rest-frame \(3650\)--\(7300\,\AAu\) spectra from a sample of 307,276 galaxies at \(0.03\leq z<0.15\) in Data Release 1 of the Dark Energy Spectroscopic Instrument Bright Galaxy Survey. Six was the smallest tested dimension whose one-sided 95\% bootstrap upper limit met the log predictive density tolerance of \(0.005\) nat per valid bin in validation and test. Relative to the 16-dimensional validation reference, the six-dimensional model's test deficit was \(0.00024\) nat per bin (one-sided 95\% upper limit \(0.00055\)). A second training seed also met the tolerance. The median absolute \(\oii\) equivalent-width error fell from \(6.10\) to \(5.74\,\AAu\) between six and eight dimensions. The leading coordinate tracks color, 4000\,\AAu\ break strength, and specific star formation rate. Other coordinates are associated with \(\ha+\nii\) strength and line ratios sensitive to gas excitation. Grouped Shapley values show reproducible responses to the \(\oiii\) and \(\oii\) bands in the fifth and sixth coordinates, respectively. The sixth coordinate also showed the largest response to injected noise. Six coordinates describe the normalized spectra at the stated predictive tolerance and retain information about stellar populations and ionized gas. The interpretation of the higher coordinates remains sensitive to observational noise and model initialization.
+\end{abstract}
+
+\section{Introduction}
+
+An optical galaxy spectrum records light from stellar populations and ionized gas. Attenuation and a finite fiber aperture modify the signal. Flux measurements across the spectrum can therefore covary even when they reflect distinct physical processes. A compressed representation can make it easier to compare galaxies and identify unusual spectra. Its physical interpretation depends on the stability of the coordinates and their relation to diagnostics of galaxy properties.
+
+Variational autoencoders (VAEs) have compressed Sloan Digital Sky Survey spectra into six latent coordinates \citep{Portillo2020}. Subsequent work linked latent variables to observables and to individual input wavelengths \citep{Iwasaki2023}. The SPENDER studies examined how instrumental effects and redshift can influence a learned representation \citep{Melchior2023,Liang2023}. We use the Bright Galaxy Survey (BGS) in Data Release 1 (DR1) of the Dark Energy Spectroscopic Instrument (DESI) to test predictive performance and physical interpretation on sky-separated data \citep{DESIDR1,Hahn2023}.
+
+We compare latent dimensions using the log predictive density of the observed spectrum. We evaluate emission-line reconstruction separately. To interpret the coordinates, we compare decoder responses, catalog associations, and wavelength attributions across training seeds. Together these analyses test how much spectral information the representation retains and whether individual coordinates correspond to reproducible physical diagnostics.
+
+\section{Methods}
+
+\subsection{Sample and spectral preprocessing}
+\label{sec:sample}
+
+We selected galaxies from the DESI DR1 Main Survey bright-time program across its observed footprint. We required a primary spectrum classified as a galaxy, a Redrock redshift with \texttt{ZWARN=0}, and \(0.03\leq z<0.15\). The eligible catalog contained 1,263,358 BGS Bright and 153,827 BGS Faint galaxies. We processed all Faint candidates and selected the same number of Bright candidates in deterministic hash order. This design gives equal weight to the two photometrically selected classes \citep{Hahn2023}.
+
+We retrieved coadded spectra from the NOIRLab archive and checked target identifiers and observation metadata \citep{NOIRLab}. We rebinned the spectra by wavelength overlap onto 4,096 logarithmically spaced rest-frame bins spanning \(3650\)--\(7300\,\AAu\). Valid input pixels required finite flux and inverse variance, positive inverse variance, and a zero mask. Valid output bins required full coverage by valid input pixels. We required at least 95\% valid output bins per spectrum. We divided each spectrum by its median valid flux over \(5400\)--\(5600\,\AAu\), provided that at least 90\% of that window was valid and the median was positive. We propagated the diagonal measurement variance and rescaled the inverse variance to match the flux normalization. The spectra retain Galactic foreground extinction. We imposed no additional cuts on stellar mass, color, or line detection.
+
+Spectral quality cuts removed 367 of the 307,654 initial targets. We dropped another 11 Bright targets to restore class balance. The final sample contained 153,638 galaxies per class and a mean valid-bin fraction of 99.61\%. We assigned each DESI HEALPix sky pixel to one partition, yielding 246,822 training galaxies, 29,830 validation galaxies, and 30,624 test galaxies.
+
+\subsection{Observation model and predictive dimension}
+
+Let \(x_i\) be the normalized flux of a galaxy in bin \(i\), \(s_i^2\) its measured variance, and \(M\) its valid-bin set. The latent prior is standard normal in \(d\) dimensions. For latent vector \(u\), the decoder produces a flux mean \(\mu_{\theta i}(u)\). The conditional observation model for the valid bins is
+\begin{equation}
+ p_\theta(x_M\mid u,s,M)=
+ \prod_{i\in M}\mathcal{N}
+       \bigl(x_i;\mu_{\theta i}(u),s_i^2+\tau_{b(i)}^2\bigr),
+ \label{eq:observation}
+\end{equation}
+where \(\tau_{b(i)}^2\) is an additional learned variance shared within one of 32 contiguous bands of equal bin count. The likelihood conditions on the measured variance and mask and uses a diagonal covariance approximation after rebinning. The encoder receives normalized flux, \(\log(1+s_i^{-2})/3\) for valid bins, and the valid-bin mask. It uses three stride-four convolutions with 8, 16, and 24 channels and a 128-unit layer to parameterize a diagonal Gaussian posterior. The decoder uses two fully connected layers followed by three transposed convolutions. The six-dimensional model has 405,877 trainable parameters.
+
+We maximized the standard evidence lower bound with a unit Kullback--Leibler coefficient \citep{Kingma2014}. We used AdamW with a learning rate \(10^{-3}\), batch size 256, and 12 epochs. For each \(d\in\{3,4,6,8,16\}\), we retained the checkpoint with the highest validation evidence lower bound. We changed the initialization and training order in a second run for \(d=6,8\). For a common sample of 2,048 galaxies per class in each of the validation and test partitions, we estimated the log predictive density of the observed flux by importance sampling \citep{Burda2016}. We drew 1,024 samples from a mixture \(g_\phi\) centered at the encoder posterior mean. The mixture assigns 85\% weight to the encoder's diagonal Gaussian and 15\% weight to a Gaussian with four times its covariance.
+\begin{equation}
+ \widehat{\lpd}(x_M) =
+ \log\!\left[\frac{1}{K}
+ \sum_{k=1}^K \frac{
+     p_\theta(x_M\mid u_k,s,M)p(u_k)}
+     {g_\phi(u_k\mid x,s,M)} \right],
+ \qquad u_k\sim g_\phi,\quad K=1024 .
+ \label{eq:iwae}
+\end{equation}
+
+We averaged \(\widehat{\lpd}(x_M)/|M|\) over galaxies. For each candidate dimension and the validation model with the highest mean log predictive density, we computed the paired deficit on the same galaxies. We used 400 paired sky-block bootstrap resamples to estimate the one-sided 95\% upper limit. A candidate met the criterion if this limit was at or below \(0.005\) nat per valid bin and if the paired deficit changed by at most \(0.001\) nat per valid bin between the first 512 draws and all 1,024 draws. We selected the smallest tested dimension that met both conditions. We used the same reference and margin on the test split. Post hoc comparisons by BGS class and redshift used 4,000 paired sky-block bootstrap draws per subgroup. We report pointwise subgroup intervals.
+
+We also compared equivalent widths measured from the observed and reconstructed spectra in windows containing \(\oii\), \(\hb\), \(\oiii\,5007\), \(\ha+\nii\), and \([\mathrm{S\,II}]\). We decoded the encoder posterior mean to reconstruct each spectrum. We integrated the continuum-normalized excess flux in valid line bins using a linear continuum between two sidebands. Each window and sideband required at least 90\% valid coverage and the estimated normalized continuum had to exceed 0.001 in the line window. For each window, we evaluated the models on their common eligible galaxies. We compared the candidates' median absolute errors with those of the lowest-error validation model for each line. We used that reference and the same paired bootstrap in the test split. The margin was the larger of 5\% of that reference error and \(0.15\,\AAu\). We report this comparison separately from dimension selection by log predictive density.
+
+For a linear comparison, we fitted probabilistic principal component analysis (PPCA) \citep{Tipping1999} to the 35,843 training spectra with no missing bins. We also ran PPCA after multiplying the flux at each wavelength by the square root of its median training-set inverse variance. We compared ranks using the Akaike information criterion (AIC) and Bayesian information criterion (BIC). For \(D=4096\) wavelengths and rank \(k\), the parameter count was \(D+Dk-k(k-1)/2+1\). BIC used the galaxy count as its sample size.
+
+\subsection{Axis definition and interpretation}
+
+We applied principal component analysis (PCA) to the posterior means of the training galaxies for each six-dimensional model. We retained all six principal components (PCs), scaled each coordinate by its training standard deviation, and aligned the two bases by a one-to-one matching with signs determined from the training set. We measured the cross-seed Spearman correlation of matched test coordinates and computed linear canonical correlations on the training set.
+
+For each decoder contrast, we held five coordinates fixed at a test galaxy's values. We varied the remaining coordinate between the 20th and 80th percentiles of 128 neighboring galaxies in the other five coordinates and required both endpoints to lie near observed coordinates. We defined \(\dn\) as the ratio of width-weighted mean \(f_\nu\) in the \(4000\)--\(4100\,\AAu\) and \(3850\)--\(3950\,\AAu\) windows \citep{Balogh1999}. We summarized the contrasts separately for weak breaks (\(\dn<1.45\)) and strong breaks (\(\dn>1.65\)).
+
+We matched targets to the DESI BGS Galaxy Group and FastSpecFit catalogs by \texttt{TARGETID} and checked redshifts and relevant observation metadata \citep{BGSgroups,FastSpecFit}. The group catalog matched 5,858 validation galaxies and 6,088 test galaxies. The examined FastSpecFit tiles matched 1,072 validation galaxies and 1,279 test galaxies. Our exploratory comparisons used partial Spearman correlations after removing the linear and quadratic rank terms of redshift, brightness, continuum signal-to-noise ratio (S/N), and BGS class. Brightness was the pre-normalization continuum flux for diagnostics measured on the observed spectra and apparent \(r\) magnitude for catalog quantities. We included the \(r\)-band fiber light fraction in FastSpecFit analyses. For the PC3 line-ratio comparisons, we also adjusted for PC1, stellar mass, and photometric color. We used base-10 log ratios and required both lines to have positive flux and inverse variance and \(\mathrm{S/N}\geq3\). To assess the full representation, we fitted linear regressions of diagnostic ranks in validation and evaluated them in test. We compared \(R^2\) for models with and without the six coordinate ranks, holding the other predictors fixed. For the line ratios, those predictors included observational covariates, mass, and color.
+
+\subsection{Grouped Shapley attribution and noise sensitivity}
+
+We used grouped Shapley values (SHAP) to estimate how the flux in each of 96 contiguous wavelength bands changes an encoder coordinate relative to matched reference spectra \citep{Lundberg2017}. The bands were approximately \(38\,\AAu\) wide. We drew 48 test galaxies from each combination of BGS class and break-strength group, for a total of 192 test galaxies. For each target, we selected 16 training references from its 64 nearest eligible neighbors in the same BGS class. We computed distances in redshift, log continuum S/N, and log continuum flux before normalization after scaling each variable by its interquartile range. Each reference had at least 4,076 valid bins. When a reference value was missing at a valid target bin, we interpolated it. The median affected fraction was 0.24\%.
+
+Starting from each reference spectrum, we replaced bands with the target flux in a random order and in reverse order. Each band's SHAP value was its mean marginal change in the standardized coordinate over 32 paths. We held the target inverse variance and mask fixed. We checked that the sum of the contributions reproduced the difference between the target coordinate and the mean reference coordinate to within \(7\times10^{-8}\) training standard deviations on the original grid. To test sensitivity to band boundaries, we recomputed SHAP on 96 targets and eight of their references using a grid offset by about \(19\,\AAu\). We compared these estimates with the same targets and references on the original grid. We report mean absolute contributions across galaxies and signed contributions for individual targets.
+
+We tested noise sensitivity in 1,200 test spectra with at least 4,056 valid bins and an initial continuum \(\mathrm{S/N}\geq6\). We added independent Gaussian flux noise with three times the measured variance to halve the nominal S/N, then renormalized the perturbed flux and propagated its updated inverse variance. For a separate test on the 192 SHAP targets, we held flux fixed and divided the inverse variance by four. This second test isolates the encoder's response to the inverse-variance input.
+
+\section{Results}
+
+\subsection{Six coordinates meet the log predictive density tolerance}
+
+Six was the smallest tested dimension that met the log predictive density criterion in validation and test (Table~\ref{tab:dimension}). Its test deficit relative to the 16-dimensional reference was \(0.00024\) nat per valid bin, with a one-sided 95\% upper limit of \(0.00055\). The second six-dimensional fit also met the test criterion (upper limit \(0.00180\)). Across the main comparison, doubling the number of importance draws changed paired deficits by less than \(0.001\) nat per valid bin. Median effective sample sizes on test ranged from about 9 to 35.
+
+In the post hoc subgroup comparisons, the six-dimensional model's test upper limit was below \(0.0011\) nat per valid bin for both BGS classes and all three redshift bands. For four dimensions, the upper limit was \(0.00473\) in BGS Faint and \(0.01003\) in BGS Bright.
+
+\begin{table}[htbp]
+\centering\small
+\caption{\textbf{Paired log predictive density deficits.} The comparison uses 4,096 galaxies per partition. Values are relative to the validation-selected 16-dimensional model, in \(10^{-3}\) nat per valid bin. Upper limits are one-sided 95\% sky-block bootstrap limits. The margin is 5.0 in these units. The decision also requires the paired deficit to change by at most 1.0 in these units between 512 and 1,024 importance draws.}
+\label{tab:dimension}
+\begin{tabular}{@{}rrrrrl@{}}
+\toprule
+ & \multicolumn{2}{c}{Validation} & \multicolumn{2}{c}{Test} & \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Dimensions & Mean & Upper limit & Mean & Upper limit & Within margin \\
+\midrule
+3  & 13.82 & 14.69 & 13.83 & 15.11 & No \\
+4  &  6.22 &  6.95 &  6.40 &  7.24 & No \\
+6  &  0.11 &  0.29 &  0.24 &  0.55 & Yes \\
+8  &  0.84 &  1.00 &  1.06 &  1.32 & Yes \\
+16 &  0.00 &  0.00 &  0.00 &  0.00 & Reference \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Eight was the smallest tested dimension that met the margins for log predictive density and all five line windows. Among 29,371 common test galaxies, the median absolute \(\oii\) equivalent-width error fell from \(6.10\) to \(5.74\,\AAu\) between six and eight dimensions. The one-sided 95\% upper limit on the difference of medians was \(0.426\,\AAu\), above the \(0.291\,\AAu\) margin. The second six-dimensional fit also exceeded the margin for \(\oii\). With the line margins doubled, the main six-dimensional fit passed.
+
+In unscaled PPCA, AIC and BIC selected ranks of 3,641 and 975, respectively. After scaling by the training-set noise, AIC selected 2,826 and BIC selected 57. When the candidate ranks were restricted to 3, 4, 6, 8, and 16, both criteria selected rank 16 in both PPCA formulations.
+
+\subsection{Stellar populations and nebular features organize the representation}
+
+Cross-seed Spearman correlations for individual test coordinates ranged from 0.55 to 0.96 (Table~\ref{tab:axes}). The two representations had training-set canonical correlations of \(0.852\)--\(0.999\). The canonical correlations compare linear combinations of the coordinates in training. The Spearman correlations compare the individual aligned axes in test.
+
+\begin{table}[htbp]
+\centering\small
+\caption{\textbf{Coordinate agreement and noise sensitivity.} Cross-seed \(\rho\) denotes the Spearman correlation for each aligned principal component (PC) across 30,624 test galaxies. The noise column gives the median absolute change in training standard deviations across 1,200 test galaxies after noise injection halved their nominal signal-to-noise ratio. Paired noise values are ordered by training seed, 20261218 and 20261219.}
+\label{tab:axes}
+\begin{tabularx}{\textwidth}{@{}lXrr@{}}
+\toprule
+Axis & Reproduced spectral or catalog association & Cross-seed \(\rho\) & Noise shift \\
+\midrule
+PC1 & Redder color, stronger 4000\,\AAu\ break, and lower specific star formation rate & 0.958 & 0.023 / 0.027 \\
+PC2 & Mass-associated strengthening of the \(\ha+\nii\) complex & 0.877 & 0.044 / 0.035 \\
+PC3 & Variation tied to \(\oiii/\hb\) and \(\nii/\ha\) at fixed mass and color & 0.655 & 0.104 / 0.066 \\
+PC4 & Additional variation in the \(\ha+\nii\) complex after accounting for PC1 & 0.552 & 0.109 / 0.084 \\
+PC5 & Repeatable \(\oiii\)-band response, with mixed associations elsewhere & 0.597 & 0.111 / 0.128 \\
+PC6 & Repeatable \(\oii\)-band response, with the largest response to injected noise & 0.623 & 0.201 / 0.156 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+For PC1, the partial Spearman correlations with \(g-r\) were \(0.92\) and \(0.87\) for the two aligned models. The corresponding correlations with specific star formation rate were \(-0.67\) and \(-0.60\). Among galaxies with a weak 4000\,\AAu\ break, increasing PC1 in the decoder reduced the strengths of prominent nebular lines (Figure~\ref{fig:decoder}). PC2 had partial rank correlations of \(0.43\) and \(0.57\) with stellar mass. After adjusting for PC1, its partial rank correlations with \(\ha+\nii\) equivalent width were \(0.75\) and \(0.54\).
+
+After adjusting for PC1, mass, color, and observational covariates, the partial rank correlations of PC3 with \(\log_{10}(\oiii/\hb)\) were \(0.33\) and \(0.61\) across 823 test galaxies. For \(\log_{10}(\nii/\ha)\), the correlations were \(-0.26\) and \(-0.33\) across 1,067 test galaxies. On the 823 test galaxies, adding the six coordinates to the regressions increased \(R^2\) for the ranked \(\oiii/\hb\) ratio by \(0.23\) and \(0.29\). The two models' coordinate contributions to these predictions had Pearson \(r=0.94\).
+
+The partial rank correlations of PC4 with \(\ha+\nii\) equivalent width were \(-0.48\) and \(-0.33\) after adjusting for PC1 and observational covariates. The decoder contrasts around the hydrogen and oxygen features differed, particularly among galaxies with a weak break.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/axis_spectra.pdf}
+\caption{\textbf{Decoder response to each principal component (PC).} The curves show the median high-minus-low normalized flux for seed 20261218. Endpoints are the 20th and 80th percentiles among neighbors in the other five coordinates. Solid blue denotes weak breaks (\(\dn<1.45\)) and dashed orange denotes strong breaks (\(\dn>1.65\)). The shaded regions span the pointwise 16th--84th percentiles across galaxy anchors. Anchor counts from PC1 through PC6 are \(54,58,60,57,57,59\) for weak breaks and \(58,57,56,60,59,58\) for strong breaks. Dotted guides mark five emission features and \(4000\,\AAu\). Panels (a)--(f) correspond to PC1--PC6 and have different vertical scales.}
+\label{fig:decoder}
+\end{figure}
+
+\subsection{Wavelength attribution and noise sensitivity}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/shap_wavelength_profiles.pdf}
+\caption{\textbf{Mean absolute grouped Shapley values by wavelength band.} We averaged the absolute values across 192 test galaxies and expressed each band's contribution as a percentage of the total for its principal component (PC) and model. Solid blue and dashed orange indicate seeds 20261218 and 20261219, respectively. Dotted guides mark spectral features and the gray band spans \(3900\)--\(4100\,\AAu\). Panels (a)--(f) correspond to PC1--PC6 and have different vertical scales.}
+\label{fig:shap}
+\end{figure}
+
+The largest mean absolute SHAP values occurred near \(\oii\), \(\oiii\), and \(\ha\) (Figure~\ref{fig:shap}). Bands fully below \(5000\,\AAu\) account for 42.3\% and 44.4\% of the summed mean absolute values across all six coordinates, compared with about 37\% of the wavelength span. On the shifted grid, bands below the \(4999.74\,\AAu\) boundary account for 43.1\% and 44.4\%. Within PC2, the band containing \(\ha\) accounts for 33.3\% and 23.3\% of the total. Within PC3, the bands containing \(\ha\) and \(\oiii\,5007\) together account for 32.6\% and 43.9\%. The full mean absolute profiles had cross-seed Spearman correlations of \(0.97\) for PC2 and \(0.91\) for PC3. For PC4, both models showed an \(\ha\)-band peak, while signed contributions in the \(\oii\) band had a cross-seed Spearman correlation of \(-0.75\) (\(-0.74\) after shifting the boundaries).
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/shap_signed_example.pdf}
+\caption{\textbf{Signed grouped Shapley values for one weak-break test galaxy.} The principal components (PCs) are shown in units of their training standard deviations. The galaxy (\texttt{TARGETID} 39628453468705393) has a combined absolute attribution across PC3 and PC4 near the median of the weak-break subset. Solid blue and dashed orange indicate seeds 20261218 and 20261219. The horizontal guide marks zero contribution relative to the matched references. Dotted guides mark spectral features and the gray band spans \(3900\)--\(4100\,\AAu\). Panels (a) and (b) correspond to PC3 and PC4 and have different vertical scales.}
+\label{fig:signed}
+\end{figure}
+
+For PC5, the signed contributions of the band containing \(\oiii\,5007\) agreed in sign for 95\% of targets and had a cross-seed Spearman correlation of \(0.97\). For PC6, the \(\oii\) band agreed in sign for 93\% of targets with a cross-seed Spearman correlation of \(0.93\). Shifting the band boundaries gave sign agreements of 95\% and 92\%, respectively. In the example in Figure~\ref{fig:signed}, the band containing \(\ha\) increased PC3 and decreased PC4 relative to the galaxy's matched references.
+
+PC6 had the largest median absolute coordinate change under noise injection in both models, moving by 0.201 and 0.156 training standard deviations (Table~\ref{tab:axes}). When we varied inverse variance alone, the corresponding PC6 shifts were 0.028 and 0.040. PC4 had the largest shifts in that test, 0.066 and 0.076.
+
+\section{Discussion}
+
+\subsection{The predictive dimension depends on the task}
+
+Six latent coordinates met the log predictive density criterion, and eight met the additional line-specific margins. Narrow lines occupy few bins, so their reconstruction errors can change appreciably while the mean per-bin log predictive density changes little. The Faint and Bright post hoc comparisons also show that the dimension meeting a fixed margin can vary across samples. The importance-sampling check compared two finite draw counts, and the low median effective sample sizes leave room for residual estimation error. The log predictive density also depends on the diagonal noise approximation after rebinning.
+
+The six-dimensional result extends an earlier demonstration that six VAE coordinates can reconstruct SDSS spectra \citep{Portillo2020}, using a sky-separated comparison and an explicit tolerance. The different selections, observation models, and scoring criteria limit a direct comparison of dimensions across studies. The PPCA comparisons provide context for the role of the noise model. Their complete-case sample, linear mean structure, and selection criteria differ from those of the VAE.
+
+\subsection{Physical interpretation and its limits}
+
+The most stable coordinate follows a sequence in color, break strength, and specific star formation rate. Both age and dust may contribute to this continuum variation. PC2 captures mass-associated variation in nebular strength, and the PC3 line ratios link it to the excitation of ionized gas \citep{BPT1981,Kauffmann2003}. Those ratios also respond to abundance and the ionizing source. PC4 describes additional variation in the H\(\alpha\) complex, although its oxygen-line response differs by seed. The \(\oiii\) response of PC5 and the \(\oii\) response of PC6 are reproducible in the matched-reference comparison. PC6 also responds strongly to injected noise.
+
+The catalog correlations provide observational anchors for the coordinates. Because several catalog diagnostics use the same spectra as the encoder, they test consistency with those diagnostics within DESI. SHAP measures the model's response to the chosen band substitutions. The substitutions can combine features that covary in real galaxies. The orthogonal PCA coordinates may therefore mix physical variables \citep{Locatello2019}. The redshift range, fixed fiber aperture, and photometric selection also limit transfer to other galaxy populations.
+
+A test of six distinct physical degrees of freedom would require repeat spectra of the same galaxies, independent diagnostics for the proposed drivers, and comparisons on surveys with different selection, resolution, and aperture. Repeat observations would separate within-galaxy measurement scatter from variation across galaxies. A transfer test with the representation held fixed would assess whether its physical associations persist in another sample.
+
+\section{Conclusions}
+
+For the normalized optical spectra of 307,276 DESI BGS galaxies, six latent dimensions met the adopted log predictive density criterion and eight met the additional line-specific margins. The six-dimensional representation retains information about stellar populations, nebular strength, and gas excitation. Reproducible wavelength responses in the higher coordinates identify features to test with independent observations. The physical interpretation is strongest for the leading coordinates.
+
+\section*{Data and software availability}
+
+DESI DR1 spectra and value-added catalogs are available through the \href{https://data.desi.lbl.gov/doc/releases/dr1/}{DESI DR1 archive}. Spectra used here were retrieved from \href{https://datalab.noirlab.edu/data/desi}{NOIRLab Astro Data Lab}. The manuscript source package contains the aggregate likelihood, noise, coordinate-alignment, and wavelength-attribution tables used here, along with the code for the subgroup comparison. Model fits and analysis scripts are maintained in the project workspace.
+
+The manuscript's editorial revision used the scientific-writing guidance of Kassis et al.\ \citep{Kassis2026}.
+
+\begin{thebibliography}{99}
+\raggedright
+\bibitem{DESIDR1} DESI Collaboration. 2026. \emph{The Astronomical Journal}, 171, 285. \emph{Data Release 1 of the Dark Energy Spectroscopic Instrument}. \href{https://doi.org/10.3847/1538-3881/ae4c43}{doi:10.3847/1538-3881/ae4c43}.
+\bibitem{Portillo2020} Portillo, S. K. N., Parejko, J. K., Vergara, J. R., \& Connolly, A. J. 2020. \emph{Dimensionality Reduction of SDSS Spectra with Variational Autoencoders}. \href{https://doi.org/10.3847/1538-3881/ab9644}{doi:10.3847/1538-3881/ab9644}.
+\bibitem{Iwasaki2023} Iwasaki, D., Cooray, S., \& Takeuchi, T. T. 2023. \emph{Extracting an Informative Latent Representation of High-Dimensional Galaxy Spectra}. NeurIPS Workshop on Machine Learning and the Physical Sciences. \href{https://ml4physicalsciences.github.io/2023/files/NeurIPS_ML4PS_2023_6.pdf}{Workshop manuscript}.
+\bibitem{Melchior2023} Melchior, P., Liang, Y., Hahn, C., \& Goulding, A. 2023. \emph{Autoencoding Galaxy Spectra I: Architecture}. \href{https://doi.org/10.3847/1538-3881/ace0ff}{doi:10.3847/1538-3881/ace0ff}.
+\bibitem{Liang2023} Liang, Y., Melchior, P., Lu, S., Goulding, A., \& Ward, C. 2023. \emph{Autoencoding Galaxy Spectra II: Redshift Invariance and Outlier Detection}. \href{https://doi.org/10.3847/1538-3881/ace100}{doi:10.3847/1538-3881/ace100}.
+\bibitem{Hahn2023} Hahn, C., et al. 2023. \emph{The DESI Bright Galaxy Survey: Final Target Selection, Design, and Validation}. \href{https://doi.org/10.3847/1538-3881/accff8}{doi:10.3847/1538-3881/accff8}.
+\bibitem{NOIRLab} NSF NOIRLab. \emph{DESI at Astro Data Lab}. \href{https://datalab.noirlab.edu/data/desi}{Data portal and documentation}.
+\bibitem{Kingma2014} Kingma, D. P., \& Welling, M. 2014. \emph{Auto-Encoding Variational Bayes}. \href{https://arxiv.org/abs/1312.6114}{arXiv:1312.6114}.
+\bibitem{Burda2016} Burda, Y., Grosse, R., \& Salakhutdinov, R. 2016. \emph{Importance Weighted Autoencoders}. \href{https://arxiv.org/abs/1509.00519}{arXiv:1509.00519}.
+\bibitem{Balogh1999} Balogh, M. L., et al. 1999. \emph{Differential Galaxy Evolution in Cluster and Field Galaxies at \(z=0.3\)}. \href{https://doi.org/10.1086/308056}{doi:10.1086/308056}.
+\bibitem{BGSgroups} DESI Collaboration. \emph{DESI DR1 BGS Galaxy Group Catalog}. \href{https://data.desi.lbl.gov/doc/releases/dr1/vac/bgs-groups/}{Data release documentation}.
+\bibitem{FastSpecFit} DESI Collaboration. \emph{FastSpecFit Spectral Synthesis and Emission-Line Catalog}. \href{https://data.desi.lbl.gov/doc/releases/dr1/vac/fastspecfit/}{Data release documentation}.
+\bibitem{Lundberg2017} Lundberg, S. M., \& Lee, S.-I. 2017. \emph{A Unified Approach to Interpreting Model Predictions}. \href{https://arxiv.org/abs/1705.07874}{arXiv:1705.07874}.
+\bibitem{Tipping1999} Tipping, M. E., \& Bishop, C. M. 1999. \emph{Probabilistic Principal Component Analysis}. \href{https://doi.org/10.1111/1467-9868.00196}{doi:10.1111/1467-9868.00196}.
+\bibitem{BPT1981} Baldwin, J. A., Phillips, M. M., \& Terlevich, R. 1981. \emph{Classification Parameters for the Emission-Line Spectra of Extragalactic Objects}. \href{https://doi.org/10.1086/130766}{doi:10.1086/130766}.
+\bibitem{Kauffmann2003} Kauffmann, G., et al. 2003. \emph{The Host Galaxies of AGN}. \href{https://arxiv.org/abs/astro-ph/0304239}{arXiv:astro-ph/0304239}.
+\bibitem{Locatello2019} Locatello, F., et al. 2019. \emph{Challenging Common Assumptions in the Unsupervised Learning of Disentangled Representations}. \href{https://proceedings.mlr.press/v97/locatello19a.html}{ICML proceedings}.
+\bibitem{Kassis2026} Kassis, T., Agarwal, V., He, Y., Patel, D., \& Brueckner, A. M. 2026. \emph{Scientific Agent Skills: A Library of Procedural Knowledge for Research Agents}. \href{https://arxiv.org/abs/2609.00065}{arXiv:2609.00065}.
+\end{thebibliography}
+\end{document}
