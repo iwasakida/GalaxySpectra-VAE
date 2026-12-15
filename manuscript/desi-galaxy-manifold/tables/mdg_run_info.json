@@ -1,0 +1,21 @@
+{
+  "sample_size": 3600,
+  "draw_seed": 20261225,
+  "min_continuum_snr": 4.0,
+  "min_valid_bins": 4076,
+  "matched_pairs": 851,
+  "matched_by_class": {
+    "bright": 773,
+    "faint": 78
+  },
+  "median_abs_redshift_gap": 0.0015719624835439094,
+  "median_abs_log_snr_gap": 0.10456835871110923,
+  "median_interpolated_fraction": 0.00244140625,
+  "kernel_neighbors_excluding_self": 48,
+  "bandlimit_modes": 80,
+  "vae_seeds": [
+    20261218,
+    20261219
+  ],
+  "bootstrap_intervals": false
+}

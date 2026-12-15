@@ -16,6 +16,7 @@ SDSS と DESI の銀河可視光スペクトルを VAE / CVAE で低次元に圧
 | 次元比較 | [VAE の学習](scripts/train_desi_predictive.py)、[予測対数尤度・輝線の評価](scripts/evaluate_desi_predictive.py)、[PPCA](scripts/compare_desi_ppca.py) |
 | 6次元の解釈 | [符号化・PCA](scripts/encode_desi_interpretation.py)、[カタログ照合](scripts/join_desi_interpretation_catalogs.py)、[分光診断](scripts/analyze_desi_interpretation.py)、[ノイズ感度](scripts/check_desi_latent_noise.py) |
 | 波長帯別 SHAP | [SHAP の計算](scripts/attribute_desi_latent.py)、[集計](scripts/summarize_desi_shap.py) |
+| 付録Aの局所変動とノイズ検証 | [拡散幾何の計算](scripts/analyze_desi_mdg.py)、[付録図・集計](manuscript/desi-galaxy-manifold/summarize_mdg_appendix.py) |
 
 論文の集計表と図は `manuscript/` に収録しています。生スペクトル、前処理済み配列、学習済みチェックポイントはローカルの `outputs/` に生成されます。
 

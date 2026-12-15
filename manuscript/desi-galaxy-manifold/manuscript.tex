@@ -181,6 +181,8 @@ For PC5, the signed contributions of the band containing \(\oiii\,5007\) agreed 
 
 PC6 had the largest median absolute coordinate change under noise injection in both models, moving by 0.201 and 0.156 training standard deviations (Table~\ref{tab:axes}). When we varied inverse variance alone, the corresponding PC6 shifts were 0.028 and 0.040. PC4 had the largest shifts in that test, 0.066 and 0.076.
 
+We separately tested whether the leading local directions persist when we halve the nominal S/N of the same galaxies. In 3,600 test spectra, these directions were more stable in the two six-dimensional VAE representations than in observed flux under the same diffusion-geometry estimator (Appendix~\ref{app:mdg}). This comparison concerns the reproducibility of local directions under one controlled perturbation.
+
 \section{Discussion}
 
 \subsection{The predictive dimension depends on the task}
@@ -207,6 +209,10 @@ DESI DR1 spectra and value-added catalogs are available through the \href{https:
 
 The manuscript's editorial revision used the scientific-writing guidance of Kassis et al.\ \citep{Kassis2026}.
 
+\clearpage
+\appendix
+\input{mdg_appendix}
+
 \begin{thebibliography}{99}
 \raggedright
 \bibitem{DESIDR1} DESI Collaboration. 2026. \emph{The Astronomical Journal}, 171, 285. \emph{Data Release 1 of the Dark Energy Spectroscopic Instrument}. \href{https://doi.org/10.3847/1538-3881/ae4c43}{doi:10.3847/1538-3881/ae4c43}.
@@ -227,5 +233,6 @@ The manuscript's editorial revision used the scientific-writing guidance of Kass
 \bibitem{Kauffmann2003} Kauffmann, G., et al. 2003. \emph{The Host Galaxies of AGN}. \href{https://arxiv.org/abs/astro-ph/0304239}{arXiv:astro-ph/0304239}.
 \bibitem{Locatello2019} Locatello, F., et al. 2019. \emph{Challenging Common Assumptions in the Unsupervised Learning of Disentangled Representations}. \href{https://proceedings.mlr.press/v97/locatello19a.html}{ICML proceedings}.
 \bibitem{Kassis2026} Kassis, T., Agarwal, V., He, Y., Patel, D., \& Brueckner, A. M. 2026. \emph{Scientific Agent Skills: A Library of Procedural Knowledge for Research Agents}. \href{https://arxiv.org/abs/2609.00065}{arXiv:2609.00065}.
+\bibitem{Jones2026} Jones, I. 2026. \emph{Manifold Diffusion Geometry: Curvature, Tangent Spaces, and Dimension}. SIAM Journal on Mathematics of Data Science, 8, 257--277. \href{https://doi.org/10.1137/24M1719219}{doi:10.1137/24M1719219}.
 \end{thebibliography}
 \end{document}
