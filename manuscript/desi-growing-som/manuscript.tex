@@ -1,0 +1,138 @@
+\documentclass[10pt]{article}
+\usepackage[a4paper,left=21mm,right=21mm,top=20mm,bottom=22mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext,newtxmath,microtype,graphicx,booktabs,amsmath}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[round]{natbib}
+\usepackage[colorlinks=true,allcolors=blue!45!black]{hyperref}
+\usepackage{xcolor}
+\usepackage{placeins}
+\hypersetup{pdftitle={Growing self-organizing maps of DESI galaxy spectra},pdfauthor={Daiki Iwasaki}}
+\setlength{\parskip}{.3em}
+\setlength{\parindent}{1em}
+\setcounter{topnumber}{3}
+\renewcommand{\topfraction}{.93}
+\renewcommand{\textfraction}{.06}
+\newcommand{\dn}{D_{\mathrm n}(4000)}
+\newcommand{\halpha}{\mathrm{H}\alpha + [\mathrm{N\,II}]}
+\newcommand{\oiii}{[\mathrm{O\,III}]}
+\title{\bfseries Growing self-organizing maps of DESI galaxy spectra\\[-.08em]
+\large Training-set size and the physical structure of the map}
+\author{Daiki Iwasaki}
+\date{Research draft}
+\begin{document}
+\maketitle
+\vspace{-1.2em}
+
+\begin{abstract}
+We train mask-aware growing self-organizing maps on rest-frame optical spectra from the DESI DR1 Bright Galaxy Survey. The sample comprises 307,276 galaxies at \(0.03\leq z<0.15\), each represented by 4,096 wavelength bins. We compare an online pilot trained on 1,200 galaxies, a mini-batch control trained on the same 1,200 galaxies, and a mini-batch model trained on all 246,822 galaxies in the training partition. On 30,624 galaxies from independent sky regions, the full-training model reduces mean spectral root-mean-square distance from 0.544 to 0.531 and four-neighbor topographic error from 43.84 to 37.02 per cent relative to the online pilot. Its 59 nodes reproduce the principal gradient from more massive, stronger-\(\dn\) galaxies to galaxies with higher specific star formation rates and stronger emission lines. The transverse direction develops weaker, mixed associations with stellar mass, dust optical depth and line strength. Calibrating node medians on the validation partition reduces test stellar-mass mean absolute error from 0.369 to 0.338 dex. These results describe the information retained by a discrete spectral map under the adopted configuration. The experiment uses one mini-batch seed and provides a basis for testing the stability of the transverse structure.
+\end{abstract}
+\noindent\textbf{Key words:} galaxies: fundamental parameters --- galaxies: star formation --- methods: data analysis --- surveys
+
+\section{Introduction}
+Galaxy spectra encode the light of stellar populations and the emission of ionized gas. Their interpretation depends on the covariance among continuum shape, absorption features and emission lines. An unsupervised two-dimensional map can make this covariance accessible and assign each galaxy a representative spectrum. The ordering of that map matters. A compact codebook can approximate individual spectra while placing their closest representatives far apart on the lattice.
+
+\citet{Cooray2022} mapped local galaxies in a space formed from multi-band luminosities and examined gradients in stellar mass and star formation rate (SFR). We ask which physical gradients emerge from the shapes of optical spectra after continuum normalization. We use a growing self-organizing map (GSOM; \citealt{Alahakoon2000}), which expands an initially small lattice in regions of high accumulated spectral error. Our comparison asks whether a map fit to the complete training set preserves the main gradients found in a pilot while improving held-out spectral and physical readouts.
+
+\section{Data and methods}
+
+\subsection{Spectra and sample partitions}
+We use the DESI DR1 Bright Galaxy Survey (BGS; \citealt{Hahn2023,DESIDR1}). The parent selection requires a primary main-survey bright-program spectrum classified as a galaxy, a Redrock redshift with \texttt{ZWARN=0}, and \(0.03\leq z<0.15\). The analysis uses equal numbers of BGS Bright and Faint galaxies. We rebinned the spectra onto 4,096 logarithmically spaced rest-frame bins from 3650 to 7300\,\AA, using wavelength overlap. A valid output bin requires full coverage by finite, unmasked input pixels with positive inverse variance. We retained spectra with at least 95 per cent valid output bins and divided by the median valid flux in 5400--5600\,\AA. The normalized spectra retain Galactic foreground extinction. The HEALPix-based split assigns each sky pixel to a single partition, with 246,822, 29,830 and 30,624 galaxies assigned to training, validation and test. The pilot uses 600 Bright and 600 Faint galaxies sampled from training and 400 galaxies sampled from validation for its original model selection.
+
+\subsection{Masked growing maps}
+For normalized flux \(f_{ij}\) in bin \(j\) of galaxy \(i\), valid-bin set \(V_i\), and node prototype \(w_{kj}\), we use
+\begin{equation}
+ d(i,k)=\left[\frac{1}{|V_i|}\sum_{j\in V_i}(f_{ij}-w_{kj})^2\right]^{1/2}.
+\end{equation}
+The best matching node minimizes \(d(i,k)\). Each valid wavelength has equal weight. Flux uncertainties enter the validity mask. The fits use the full spectral vectors and do not use catalog properties. A node accumulates the distances of the spectra for which it wins. When its accumulated error crosses threshold, missing nearest-neighbor lattice sites are added on the four cardinal sides. An interior winner increases the stored errors of its four neighboring nodes by 10 per cent. The winner retains half the growth threshold after either operation. New prototypes are initialized by interpolation or extrapolation along the growth direction, or by copying the winner when those operations lack a supporting node.
+
+Each run begins with four nodes in a \(2\times2\) lattice. The online pilot updates a Gaussian neighborhood after each spectrum. For the two mini-batch runs we accumulate valid flux sums, valid counts, and winner errors over groups of streamed blocks, update prototypes toward their neighborhood-weighted means, then apply the growth rule. We cap each distance evaluation at 768 spectra and use up to 24 prototype updates per pass. Each candidate uses eight growth passes followed by six passes with the topology held fixed. All 246,822 training galaxies contribute once per pass in the full run. The mini-batch control and the full run share the four initial training spectra and one seed. An initial spectrum's missing bins receive the training wavelength mean only at initialization. Subsequent distances and updates use the masks.
+
+The three mini-batch growth thresholds are \(b\,r\,N_{\mathrm{tr}}/1200\), with \(b\in\{40,80,160\}\) and \(r\) the median masked distance to the training mean measured on up to 4,096 training spectra. We consider candidates within 5 per cent of the lowest validation mean distance. Among those, we retain candidates within five percentage points of the lowest topographic error and choose the smallest lattice. Topographic error is the fraction of spectra whose two nearest nodes are not cardinal neighbors. The original online pilot used four threshold multipliers and three seeds, with selection on its validation subsample. All performance comparisons in this paper use the same complete validation and test partitions. We align the displayed lattices through signed axis permutations and an integer translation inferred from common validation targets. The alignment uses no physical labels.
+
+\subsection{Physical diagnostics and test readout}
+We project all 307,276 galaxies onto each selected lattice for the descriptive maps. We match the twelve main-bright HEALPix partitions of DESI Iron \href{https://fastspecfit.readthedocs.io/en/latest/iron.html}{FastSpecFit v4.0} by TARGETID and HEALPix and require a Redrock redshift match to within \(10^{-4}\). There are 307,274 valid stellar masses and 307,276 valid SFRs after filtering. We retain 9,402 zero SFRs and compute specific SFR as \(\mathrm{sSFR}=\mathrm{SFR}/M_\star\). The two SFR scales used in the figures are \(\log_{10}(1+\mathrm{SFR}/S_0)\) and \(\log_{10}(1+\mathrm{sSFR}/s_0)\), with \(S_0=0.01\,M_\odot\,\mathrm{yr}^{-1}\) and \(s_0=10^{-12}\,\mathrm{yr}^{-1}\). These transforms preserve zero values. We also use the observed narrow 4000\,\AA\ break, the window-integrated equivalent width (EW) of the \(\halpha\) blend, and the EW of \(\oiii\) 5007. The line EWs use a linear continuum from adjacent sidebands. We have 305,657 valid measurements of \(\dn\) and 294,143 valid measurements of the \(\halpha\) EW.
+
+For an independent readout, we attach a median catalog value to each node using the validation galaxies. A node with fewer than five valid validation labels receives the validation-wide median. We evaluate the resulting estimates on the test partition. The sky-block confidence intervals resample the 1,308 test HEALPix pixels with replacement in 2,000 paired replicates. The prototypes and validation medians remain fixed. For an axis association, we correlate ranks after linearly removing the ranks of the other lattice coordinate, redshift, continuum signal-to-noise ratio, pre-normalization continuum flux, and BGS class. We compute these associations for the full sample and the test partition separately.
+
+\section{Results}
+\begin{table}[t]
+\centering
+\caption{Common held-out spectral evaluation. The mean RMS is the mean of the per-galaxy distance to the nearest prototype. TE is measured with four-neighbor adjacency.}
+\label{tab:quality}
+\begin{tabular}{lrrrrr}
+\toprule
+& & \multicolumn{2}{c}{Validation} & \multicolumn{2}{c}{Test} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+Training & Nodes & Mean RMS & TE (\%) & Mean RMS & TE (\%) \\
+\midrule
+1,200, online & 123 & .52823 & 43.65 & .54429 & 43.84 \\
+1,200, mini-batch & 105 & .53637 & 50.61 & .55204 & 50.56 \\
+246,822, mini-batch & 59 & .51614 & 36.78 & .53148 & 37.02 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Spectral accuracy and occupancy}
+The full-training lattice spans \(14\times8\) sites after display alignment and contains 59 nodes (Table~\ref{tab:quality}). The full-training candidates have 157, 99 and 59 nodes. The 59-node map is within 0.58 per cent of the lowest validation mean distance and has the lowest topographic error. On the common test set, its mean spectral distance is 2.35 per cent lower than the online pilot and 3.72 per cent lower than the 1,200-galaxy mini-batch control. Topographic error falls by 6.82 and 13.54 percentage points, respectively. The full projection populates all 59 nodes, with 56 populated by test galaxies. The original online fit has 123 occupied nodes in the full projection and 75 in the test projection. The training process peaked at approximately 1.08\,GiB of resident memory in the original full run.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/property_maps.pdf}
+\caption{Stellar mass, SFR and sSFR displayed on the three GSOM lattices for the same 307,276 galaxies. Rows (a)--(i) give per-node medians with a common color scale for each property. Panels (j)--(l) show the interquartile range of the full-training map, calculated in the plotted units. White sites lack a node. Gray nodes have fewer than five usable labels. Sites retain their discrete support without interpolation. The coordinate alignment uses validation target identifiers.}
+\label{fig:map}
+\end{figure}
+
+\subsection{Physical distribution and independent readout}
+All three maps organize the sample along a dominant gradient in stellar population and star formation activity (Fig.~\ref{fig:map}). In the full-training map, the low- and high-\(x\) regions have median stellar masses of \(10^{10.21}\) and \(10^{8.90}\,M_\odot\), median \(\dn\) of 1.76 and 1.15, and median sSFR of \(9.4\times10^{-12}\) and \(4.4\times10^{-10}\,\mathrm{yr}^{-1}\). These regions use the lower and upper validation coordinate quintiles, with all ties included. As a result, their populations need not be equal. The median \(\halpha\) EW rises from 2.1 to 55.7\,\AA\ across these regions. SFR exhibits more structure within the lattice than sSFR, and a given node can contain a broad range of individual values.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/calibration.pdf}
+\caption{Independent physical readout of validation-calibrated node medians. Upper panels show median estimates in deciles of the observed test catalog value. The diagonal denotes equality. The green band shows the 16th--84th percentiles of estimates for the full-training map within each bin. Lower panels show the paired difference, full-training minus each 1,200-galaxy map, in mean absolute error (MAE) within the same bins. Negative values favor full training. The properties use the transformed units defined in the text.}
+\label{fig:calibration}
+\end{figure}
+
+The full-training map reduces test stellar-mass MAE from 0.369 to 0.338\,dex relative to the online pilot. The paired difference is \(-0.031\,\mathrm{dex}\), with a 95 per cent sky-block interval of \([-0.033,-0.028]\) dex. The transformed SFR MAE falls from 0.606 to 0.558, and the transformed sSFR MAE from 0.488 to 0.456. Their paired differences have 95 per cent intervals of \([-0.052,-0.044]\) and \([-0.036,-0.029]\), respectively. The conditional calibration curves show where the gains occur and also reveal compression at the extremes of the catalog distributions (Fig.~\ref{fig:calibration}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/physical_summary.pdf}
+\caption{Test-set physical associations and readout performance. (a, b) Partial rank correlations of physical and spectral diagnostics with the aligned lattice coordinates. (c) Full-training minus online-pilot MAE for stellar mass, SFR and sSFR, with paired 95 per cent HEALPix block intervals. Axis associations use each property's available test galaxies.}
+\label{fig:summary}
+\end{figure}
+
+\subsection{Interpretation of the two directions}
+On test data, the full-training map's partial rank correlations with \(x\) are \(-0.58\) for mass, \(-0.57\) for \(\dn\), \(+0.68\) for sSFR, and \(+0.88\) for the \(\halpha\) EW (Fig.~\ref{fig:summary}). The equivalent sSFR and line-EW associations in the online pilot are \(+0.68\) and \(+0.80\). The dominant direction thus orders spectra from stronger breaks, larger stellar masses and weaker specific activity to lower masses and stronger specific activity. The break is sensitive to both age and metallicity \citep{Kauffmann2003}.
+
+The transverse direction in the full-training fit shows partial test correlations of \(+0.32\) with mass, \(+0.24\) with fitted dust optical depth, \(-0.34\) with sSFR and \(+0.39\) with \(\halpha\) EW. The pilot gives \(+0.13\), \(+0.13\), \(-0.01\) and \(+0.14\), respectively. The alignment between full and online coordinates on validation is substantially stronger along \(x\) (Spearman \(\rho=0.96\)) than along \(y\) (\(\rho=0.29\)). The secondary associations therefore characterize the transverse structure of this fit. The joint increase of blended line strength and decrease of sSFR with \(y\) leaves room for differences in continuum, dust and excitation.
+
+\section{Discussion and conclusion}
+The direction of the population gradient found here agrees qualitatively with the mass and sSFR ordering on the photometric map of \citet{Cooray2022}, despite using normalized optical spectra and a discrete lattice. The comparison isolates part of the training-size effect through the mini-batch control. It also reflects candidate selection at different effective growth thresholds and different resulting map sizes. The improvement in test readout therefore applies to the selected configurations. The comparatively low occupancy of the small mini-batch map suggests that the spectrum ordering and its coverage are sensitive to the available training sample.
+
+The measured associations describe a cross-section of the BGS sample. FastSpecFit uses DESI spectroscopy and broadband photometry, which makes its fitted labels partly dependent on the same spectral data that define the map. Equal sampling of BGS Bright and Faint also changes the population weights relative to the parent survey. The HEALPix resampling represents variation across the test footprint for fixed fitted maps. Additional initializations would be required to quantify training variability. The topographic error of 37 per cent and the weak alignment of the transverse direction limit claims about global topology. These measurements support a physically interpretable dominant gradient and motivate tests of the secondary structure with additional seeds and excitation diagnostics.
+
+\FloatBarrier
+\section*{Data and code availability}
+The spectra and FastSpecFit catalogs are public in the \href{https://data.desi.lbl.gov/doc/releases/dr1/}{DESI DR1 archive}. The code, build instructions and aggregate figure tables are in the \href{https://github.com/iwasakida/GalaxySpectra-VAE}{GalaxySpectra-VAE repository}. The script organization and figure design are documented alongside this draft. Figure~\ref{fig:map} uses the median-and-scatter layout as a reference from \citet{Cooray2022}. The calibration and error-difference layout in Fig.~\ref{fig:calibration} takes its cue from \citet{Uchida2025}.
+
+\begin{thebibliography}{}
+\bibitem[Alahakoon et al.(2000)]{Alahakoon2000}
+Alahakoon D., Halgamuge S. K., Srinivasan B., 2000, IEEE Transactions on Neural Networks, 11, 601, \href{https://doi.org/10.1109/72.846732}{doi:10.1109/72.846732}
+
+\bibitem[Cooray et al.(2022)]{Cooray2022}
+Cooray S., Takeuchi T. T., Kashino D., Yoshida S. A., Ma H.-X., Kono K. T., 2022, Galaxy Manifold: Characterizing and understanding galaxies with two parameters, \href{https://arxiv.org/abs/2210.05862}{arXiv:2210.05862}
+
+\bibitem[DESI Collaboration(2026)]{DESIDR1}
+DESI Collaboration, 2026, AJ, 171, 285, \href{https://doi.org/10.3847/1538-3881/ae4c43}{doi:10.3847/1538-3881/ae4c43}
+
+\bibitem[Hahn et al.(2023)]{Hahn2023}
+Hahn C., et al., 2023, AJ, 165, 253, \href{https://doi.org/10.3847/1538-3881/accff8}{doi:10.3847/1538-3881/accff8}
+
+\bibitem[Kauffmann et al.(2003)]{Kauffmann2003}
+Kauffmann G., et al., 2003, MNRAS, 341, 33, \href{https://doi.org/10.1046/j.1365-8711.2003.06291.x}{doi:10.1046/j.1365-8711.2003.06291.x}
+
+\bibitem[Uchida et al.(2025)]{Uchida2025}
+Uchida S. S., Cooray S., Nishizawa A. J., Takeuchi T. T., Behroozi P., 2025, Insights into the dependence of galaxy properties on the environment with explainable machine learning models, \href{https://arxiv.org/abs/2505.06815}{arXiv:2505.06815}
+\end{thebibliography}
+\end{document}
