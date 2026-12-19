@@ -20,6 +20,10 @@ SDSS と DESI の銀河可視光スペクトルを VAE / CVAE で低次元に圧
 
 論文の集計表と図は `manuscript/` に収録しています。生スペクトル、前処理済み配列、学習済みチェックポイントはローカルの `outputs/` に生成されます。
 
+## DESI DR1 Growing SOM
+
+[Growing Self-Organizing Maps of DESI Galaxy Spectra（PDF）](manuscript/desi-growing-som/manuscript.pdf) は、1,200銀河と全246,822訓練銀河で学習したマップを同じテスト標本で比較した原稿です。全307,276銀河の恒星質量・星形成の分布、テスト誤差、空域ブートストラップ区間を掲載しています。[図・集計表・再現手順](manuscript/desi-growing-som/README.md)
+
 ## 保存済みの潜在空間を描く
 
 リポジトリのルートで実行する。Python 3.14 で実行確認済み。

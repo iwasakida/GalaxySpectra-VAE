@@ -1,0 +1,38 @@
+{
+  "control_1200": {
+    "axis_permutation": [
+      1,
+      0
+    ],
+    "axis_signs": [
+      -1,
+      1
+    ],
+    "translation": [
+      4,
+      1
+    ],
+    "validation_axis_rho": [
+      0.9559198134778915,
+      0.19030494961694588
+    ]
+  },
+  "full": {
+    "axis_permutation": [
+      1,
+      0
+    ],
+    "axis_signs": [
+      -1,
+      -1
+    ],
+    "translation": [
+      -5,
+      1
+    ],
+    "validation_axis_rho": [
+      0.9567331771549942,
+      0.2924792548519205
+    ]
+  }
+}
