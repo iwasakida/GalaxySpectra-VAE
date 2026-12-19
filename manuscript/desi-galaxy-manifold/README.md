@@ -19,12 +19,22 @@ Run from the research repository root. The input consists of the per-galaxy like
 
 ## Reproduce the figures
 
-Run from the research repository root with the saved interpretation arrays.
+Run from the research repository root to redraw all five vector figures from the bundled summaries. This also works from the extracted source ZIP by running the script in its top-level directory.
 
-    uv run manuscript/desi-galaxy-manifold/plot_figures.py \
-      outputs/desi-dr1-bgs-interpretation
+```sh
+uv run manuscript/desi-galaxy-manifold/plot_figures.py
+```
 
-See EDITORIAL_REVIEW.md for the editorial audit and figure provenance.
+`tables/figure_profiles.npz` contains the plotted decoder percentiles, aggregated SHAP profiles, two signed example profiles, and the counts, medians and interquartile ranges for the PC1–PC2 map. The appendix figure uses `tables/mdg_noise_overlap.csv` and `tables/mdg_halpha_ew_matching.csv`. Figure generation uses these inputs directly.
+
+When the original interpretation products are available, recompute the summary and render the figures with:
+
+```sh
+uv run manuscript/desi-galaxy-manifold/plot_figures.py \
+  outputs/desi-dr1-bgs-interpretation --write-snapshot
+```
+
+The PC map uses the frozen test coordinates and observed line diagnostics. The SHAP panels use the existing seed alignment and the original wave-band edges. See [EDITORIAL_REVIEW.md](EDITORIAL_REVIEW.md#図の出典と説明) for design references and the mapping from figures to inputs.
 
 ## Reproduce Appendix A
 
@@ -40,7 +50,7 @@ The appendix compares local variation before and after a controlled noise pertur
       outputs/desi-dr1-bgs-mdg \
       outputs/desi-dr1-bgs-interpretation/latent_coordinates.parquet
 
-The second command regenerates Figure 4, the paired sky-block bootstrap summary in tables/mdg_noise_overlap.csv, and the line equivalent-width matching summary in tables/mdg_halpha_ew_matching.csv.
+The second command regenerates Figure 5, the paired sky-block bootstrap summary in tables/mdg_noise_overlap.csv, and the line equivalent-width matching summary in tables/mdg_halpha_ew_matching.csv.
 
 ## Review before submission
 

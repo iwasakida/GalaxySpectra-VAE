@@ -11,17 +11,12 @@ import argparse
 import csv
 from pathlib import Path
 
-import matplotlib
 import numpy as np
 import pyarrow.parquet as pq
+from plot_mdg import plot_mdg
 from scipy.optimize import linear_sum_assignment
 
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-from matplotlib.ticker import PercentFormatter
-
 ORDER = ("Flux direct", "VAE 1 direct", "VAE 2 direct")
-COLORS = ("#4f5f70", "#087686", "#a34e12")
 
 
 def csv_rows(path, rows):
@@ -118,75 +113,15 @@ def ew_comparisons(mdg, latent, table):
     return rows
 
 
-def plot(noise, ew, path):
-    fig, (left, right) = plt.subplots(1, 2, figsize=(9.3, 3.15), layout="constrained")
-    for j, (row, label, color) in enumerate(
-        zip(
-            noise,
-            ("Observed flux", "VAE seed 20261218", "VAE seed 20261219"),
-            COLORS,
-            strict=True,
-        )
-    ):
-        mid = row["median_overlap"]
-        left.errorbar(
-            mid,
-            j,
-            xerr=[[mid - row["p16_overlap"]], [row["p84_overlap"] - mid]],
-            fmt=("o", "s", "D")[j],
-            color=color,
-            lw=1.5,
-            capsize=3,
-        )
-        left.text(0.77, j, f"{mid:.2f}", va="center", color=color, fontsize=10)
-    left.set_yticks(
-        [0, 1, 2], ("Observed flux", "VAE seed 20261218", "VAE seed 20261219")
-    )
-    left.set_xlim(0, 1)
-    left.set_ylim(2.5, -0.5)
-    left.set_xlabel("Overlap after halving S/N")
-    left.set_title("(a)  Top-two local directions", loc="left", fontweight="bold")
-
-    selected = (ew[0], ew[3], ew[2])
-    right.axvline(0.5, color="#9AA4AC", ls=":", lw=1)
-    for j, row in enumerate(selected):
-        fraction = row["weak_higher_fraction"]
-        right.plot(fraction, j, "o", color="#087686", ms=6)
-        right.text(
-            fraction + 0.045,
-            j,
-            f"{fraction:.0%}",
-            va="center",
-            color="#087686",
-            fontsize=10,
-        )
-    right.set_yticks(
-        [0, 1, 2],
-        [
-            f"Original ({selected[0]['n_pairs']})",
-            f"EW matched ({selected[1]['n_pairs']})",
-            f"Tighter EW match ({selected[2]['n_pairs']})",
-        ],
-    )
-    right.set_xlim(0, 1)
-    right.set_ylim(2.5, -0.5)
-    right.xaxis.set_major_formatter(PercentFormatter(1.0))
-    right.set_xlabel("Pairs with higher weak-break projection")
-    right.set_title(r"(b)  H$\alpha$ + [N II] contrast", loc="left", fontweight="bold")
-    for ax in (left, right):
-        ax.spines[["right", "top"]].set_visible(False)
-        ax.grid(axis="x", color="#e8edf1", lw=0.55)
-        ax.set_axisbelow(True)
-    fig.savefig(path, metadata={"CreationDate": None})
-    plt.close(fig)
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mdg", type=Path)
     parser.add_argument("coordinates", type=Path)
+    parser.add_argument("--outdir", type=Path, default=Path(__file__).resolve().parent)
     args = parser.parse_args()
-    output = Path(__file__).resolve().parent
+    output = args.outdir
+    for folder in ("tables", "figures"):
+        (output / folder).mkdir(parents=True, exist_ok=True)
     table = pq.read_table(args.mdg / "pointwise_mdg.parquet")
     scores = np.column_stack(
         [table[f"{name} noise overlap"].to_numpy() for name in ORDER]
@@ -215,7 +150,7 @@ def main():
     ew = ew_comparisons(args.mdg, args.coordinates, table)
     csv_rows(output / "tables" / "mdg_noise_overlap.csv", noise)
     csv_rows(output / "tables" / "mdg_halpha_ew_matching.csv", ew)
-    plot(noise, ew, output / "figures" / "mdg_noise_and_ew.pdf")
+    plot_mdg(noise, ew, output / "figures" / "mdg_noise_and_ew.pdf")
 
 
 if __name__ == "__main__":
