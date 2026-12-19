@@ -10,8 +10,12 @@
 \setlength{\parskip}{0.28em}
 \setlength{\parindent}{1.15em}
 \setcounter{topnumber}{3}
+\setcounter{totalnumber}{5}
 \renewcommand{\topfraction}{0.92}
+\renewcommand{\bottomfraction}{0.75}
+\renewcommand{\floatpagefraction}{0.72}
 \renewcommand{\textfraction}{0.07}
+\setlength{\textfloatsep}{12pt plus 2pt minus 2pt}
 \newcommand{\AAu}{\text{\AA}}
 \newcommand{\oii}{[\mathrm{O\,II}]}
 \newcommand{\oiii}{[\mathrm{O\,III}]}
@@ -148,6 +152,15 @@ PC6 & Repeatable \(\oii\)-band response, with the largest response to injected n
 
 For PC1, the partial Spearman correlations with \(g-r\) were \(0.92\) and \(0.87\) for the two aligned models. The corresponding correlations with specific star formation rate were \(-0.67\) and \(-0.60\). Among galaxies with a weak 4000\,\AAu\ break, increasing PC1 in the decoder reduced the strengths of prominent nebular lines (Figure~\ref{fig:decoder}). PC2 had partial rank correlations of \(0.43\) and \(0.57\) with stellar mass. After adjusting for PC1, its partial rank correlations with \(\ha+\nii\) equivalent width were \(0.75\) and \(0.54\).
 
+Figure~\ref{fig:latent-diagnostics} places these observed spectral diagnostics on the first two coordinates of the primary VAE. The maps show how typical break and line strengths vary across those coordinates, together with the spread of the spectra assigned to each cell.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/latent_diagnostics.pdf}
+\caption{\textbf{Observed spectral diagnostics across PC1 and PC2.} Panels (a)--(c) give the cell medians of \(\dn\), \(\ha+\nii\) equivalent width (EW), and \(\oiii\,5007\) EW for seed 20261218. Panels (d)--(f) show the corresponding interquartile ranges. Coordinates are measured in training-set standard deviations. The window spans the 1st--99th percentiles of each test coordinate and contains 29,555 of the 30,624 test galaxies. The grid has \(18\times18\) equal-width cells. Gray cells have fewer than 20 valid measurements for the plotted diagnostic. Color-scale limits clip only the displayed color.}
+\label{fig:latent-diagnostics}
+\end{figure}
+
 After adjusting for PC1, mass, color, and observational covariates, the partial rank correlations of PC3 with \(\log_{10}(\oiii/\hb)\) were \(0.33\) and \(0.61\) across 823 test galaxies. For \(\log_{10}(\nii/\ha)\), the correlations were \(-0.26\) and \(-0.33\) across 1,067 test galaxies. On the 823 test galaxies, adding the six coordinates to the regressions increased \(R^2\) for the ranked \(\oiii/\hb\) ratio by \(0.23\) and \(0.29\). The two models' coordinate contributions to these predictions had Pearson \(r=0.94\).
 
 The partial rank correlations of PC4 with \(\ha+\nii\) equivalent width were \(-0.48\) and \(-0.33\) after adjusting for PC1 and observational covariates. The decoder contrasts around the hydrogen and oxygen features differed, particularly among galaxies with a weak break.
@@ -155,7 +168,7 @@ The partial rank correlations of PC4 with \(\ha+\nii\) equivalent width were \(-
 \begin{figure}[!htbp]
 \centering
 \includegraphics[width=0.96\textwidth]{figures/axis_spectra.pdf}
-\caption{\textbf{Decoder response to each principal component (PC).} The curves show the median high-minus-low normalized flux for seed 20261218. Endpoints are the 20th and 80th percentiles among neighbors in the other five coordinates. Solid blue denotes weak breaks (\(\dn<1.45\)) and dashed orange denotes strong breaks (\(\dn>1.65\)). The shaded regions span the pointwise 16th--84th percentiles across galaxy anchors. Anchor counts from PC1 through PC6 are \(54,58,60,57,57,59\) for weak breaks and \(58,57,56,60,59,58\) for strong breaks. Dotted guides mark five emission features and \(4000\,\AAu\). Panels (a)--(f) correspond to PC1--PC6 and have different vertical scales.}
+\caption{\textbf{Decoder response to each principal component (PC).} The curves show the median high-minus-low normalized flux for seed 20261218. Endpoints are the 20th and 80th percentiles among neighbors in the other five coordinates. Solid blue denotes weak breaks (\(\dn<1.45\)) and dashed orange denotes strong breaks (\(\dn>1.65\)). The shaded regions span the pointwise 16th--84th percentiles across galaxy anchors. Anchor counts from PC1 through PC6 are \(54,58,60,57,57,59\) for weak breaks and \(58,57,56,60,59,58\) for strong breaks. Dotted guides mark five emission features. The shaded wavelength band spans \(3900\)--\(4100\,\AAu\). Panels (a)--(f) correspond to PC1--PC6 and have different vertical scales.}
 \label{fig:decoder}
 \end{figure}
 
@@ -173,7 +186,7 @@ The largest mean absolute SHAP values occurred near \(\oii\), \(\oiii\), and \(\
 \begin{figure}[!htbp]
 \centering
 \includegraphics[width=0.96\textwidth]{figures/shap_signed_example.pdf}
-\caption{\textbf{Signed grouped Shapley values for one weak-break test galaxy.} The principal components (PCs) are shown in units of their training standard deviations. The galaxy (\texttt{TARGETID} 39628453468705393) has a combined absolute attribution across PC3 and PC4 near the median of the weak-break subset. Solid blue and dashed orange indicate seeds 20261218 and 20261219. The horizontal guide marks zero contribution relative to the matched references. Dotted guides mark spectral features and the gray band spans \(3900\)--\(4100\,\AAu\). Panels (a) and (b) correspond to PC3 and PC4 and have different vertical scales.}
+\caption{\textbf{Signed grouped Shapley values for one weak-break test galaxy.} The principal components (PCs) are shown in units of their training standard deviations. The galaxy (\texttt{TARGETID} 39628453468705393) has a combined absolute attribution across PC3 and PC4 near the median of the weak-break subset. Solid blue and dashed orange indicate seeds 20261218 and 20261219. The horizontal guide marks zero contribution relative to the matched references. Dotted guides mark spectral features and the gray band spans \(3900\)--\(4100\,\AAu\). Panels (a) and (b) show the two seed profiles on a common scale. Panels (c) and (d) show seed 20261219 minus seed 20261218 after alignment, on a separate common scale.}
 \label{fig:signed}
 \end{figure}
 

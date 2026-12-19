@@ -1,219 +1,220 @@
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["matplotlib==3.10.8", "numpy==2.5.5"]
+# dependencies = ["matplotlib==3.11.2", "numpy==2.5.5", "pyarrow==26.0.1"]
 # ///
-"""Render manuscript figures from saved decoder and SHAP arrays."""
+
+"""Render the DESI VAE paper figures from bundled summaries or interpretation outputs."""
 
 import argparse
-import json
 from pathlib import Path
 
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
+from figure_data import PROPERTIES, collect
+from figure_style import (
+    BLUE,
+    ORANGE,
+    TEAL,
+    configure,
+    plt,
+    tag,
+    wave_guides,
+    wave_ruler,
+    write_pdf,
+)
+from matplotlib.lines import Line2D
+from matplotlib.ticker import MaxNLocator
+from plot_mdg import plot_mdg_tables
 
-WAVELENGTH_LIMITS = (3650, 7300)
-STYLES = (("#0072B2", "-"), ("#A04300", "--"))
-SPECTRAL_LINES = {
-    3728: "[O II]",
-    3935: "Ca K",
-    4103: r"H$\delta$",
-    4863: r"H$\beta$",
-    5008: "[O III]",
-    5175: "Mg b",
-    5893: "Na D",
-    6565: r"H$\alpha$",
-    6726: "[S II]",
-}
-DECODER_MARKS = {
-    3728: "[O II]",
-    4000: "4000 Å",
-    4862: r"H$\beta$",
-    5008: "[O III]",
-    6565: r"H$\alpha$",
-    6725: "[S II]",
-}
-FEATURE_LABELS = {3728, 4862, 4863, 5008, 6565, 6725, 6726}
+ROOT = Path(__file__).resolve().parent
+STYLES = ((BLUE, "-"), (ORANGE, "--"))
 
 
-def configure():
-    plt.rcParams.update(
-        {
-            "font.family": "DejaVu Sans",
-            "font.size": 8.5,
-            "axes.spines.top": False,
-            "axes.spines.right": False,
-            "axes.edgecolor": "#555555",
-            "axes.linewidth": 0.55,
-            "axes.labelsize": 9,
-            "xtick.major.width": 0.55,
-            "ytick.major.width": 0.55,
-            "pdf.fonttype": 42,
-            "pdf.compression": 9,
-        }
-    )
-
-
-def wavelength_axes(ax, pc, panel, marks, *, labels=False, highlight=False):
-    ax.set_xlim(*WAVELENGTH_LIMITS)
-    ax.set_xticks(np.arange(4000, 7300, 1000))
-    ax.axhline(0, color="#6B6B6B", linewidth=0.45, zorder=0)
-    if highlight:
-        ax.axvspan(3900, 4100, color="#eeeeee", linewidth=0, zorder=-2)
-    for wavelength in marks:
-        ax.axvline(
-            wavelength, color="#A1A1A1", linewidth=0.55, linestyle=":", zorder=-1
-        )
-    if labels:
-        for wavelength in FEATURE_LABELS.intersection(marks):
-            ax.annotate(
-                marks[wavelength],
-                (wavelength, 1),
-                xycoords=ax.get_xaxis_transform(),
-                xytext=(0, 3),
-                textcoords="offset points",
-                ha="right" if wavelength in (4862, 4863, 6565) else "left",
-                va="bottom",
-                fontsize=7,
-                color="#444444",
-            )
-    ax.set_ylabel("")
-    ax.set_title(
-        f"({chr(97 + panel)}) PC{pc}",
-        loc="left",
-        pad=18 if labels else 5,
-        fontsize=9,
-        fontweight="semibold",
-    )
-
-
-def save(fig, outfile, handles, ylabel):
+def add_legend(fig, labels):
+    handles = [
+        Line2D([], [], color=color, ls=style, lw=1.15, label=label)
+        for label, (color, style) in zip(labels, STYLES, strict=True)
+    ]
     fig.legend(
         handles=handles,
         loc="outside upper center",
         ncols=2,
-        frameon=False,
-        fontsize=8.5,
+        fontsize=8.3,
+        handlelength=2.4,
+        columnspacing=2,
     )
-    fig.supxlabel("Rest-frame wavelength (Å)", fontsize=9)
-    fig.supylabel(ylabel, fontsize=9)
-    fig.savefig(outfile, metadata={"Creator": "plot_figures.py", "CreationDate": None})
-    plt.close(fig)
 
 
-def decoder_figure(source, outfile, seed):
-    fig, axes = plt.subplots(
-        3, 2, figsize=(7.8, 5.7), sharex=True, layout="constrained"
+def spectral_grid(labels):
+    fig = plt.figure(figsize=(6.62, 4.55), layout="constrained")
+    gs = fig.add_gridspec(
+        4, 2, height_ratios=[0.19, 1, 1, 1], wspace=0.06, hspace=0.055
     )
-    with np.load(source, allow_pickle=False) as arrays:
-        wave = arrays["wavelength"]
-        for pc, ax in enumerate(axes.flat, start=1):
-            wavelength_axes(ax, pc, pc - 1, DECODER_MARKS, labels=pc <= 2)
-            handles = []
-            for key, label, (color, linestyle) in zip(
-                ("weak_break", "strong_break"),
-                (
-                    r"Weak break ($D_\mathrm{n}(4000)<1.45$)",
-                    r"Strong break ($D_\mathrm{n}(4000)>1.65$)",
-                ),
-                STYLES,
-                strict=True,
-            ):
-                low, median, high = arrays[f"pc{pc}_{seed}_{key}"]
-                ax.fill_between(wave, low, high, color=color, alpha=0.19, lw=0)
-                (line,) = ax.plot(
-                    wave, median, color=color, linestyle=linestyle, lw=1, label=label
-                )
-                handles.append(line)
-    save(fig, outfile, handles, "High-PC minus low-PC normalized flux")
+    axes = []
+    for i in range(2):
+        wave_ruler(fig.add_subplot(gs[0, i]))
+    for row in range(1, 4):
+        for col in range(2):
+            ax = fig.add_subplot(gs[row, col])
+            wave_guides(ax)
+            ax.tick_params(labelbottom=row == 3)
+            tag(ax, chr(ord("a") + len(axes)), f"PC{len(axes) + 1}")
+            axes.append(ax)
+    add_legend(fig, labels)
+    fig.supxlabel(r"Rest-frame wavelength ($\AA$)", fontsize=9.5)
+    return fig, axes
 
 
-def shap_axes(axes, values, edges, seeds, pcs, *, percent=False):
-    handles = []
-    for panel, (pc, ax) in enumerate(zip(pcs, axes.flat, strict=True)):
-        wavelength_axes(
-            ax,
-            pc,
-            panel,
-            SPECTRAL_LINES,
-            labels=panel < (2 if percent else 1),
-            highlight=True,
-        )
-        handles = [
+def decoder_figure(data, outdir):
+    labels = (
+        r"Weak break, $D_\mathrm{n}(4000)<1.45$",
+        r"Strong break, $D_\mathrm{n}(4000)>1.65$",
+    )
+    fig, axes = spectral_grid(labels)
+    wave = data["decoder_wave"]
+    for ax, groups in zip(axes, data["decoder_summary"], strict=True):
+        for (low, median, high), (color, style) in zip(groups, STYLES, strict=True):
+            ax.fill_between(wave, low, high, color=color, alpha=0.16, lw=0)
+            ax.plot(wave, median, color=color, ls=style, lw=0.95)
+        ax.margins(y=0.14)
+    fig.supylabel(r"Change in normalized flux, $\Delta f$", fontsize=9.5)
+    write_pdf(fig, outdir / "axis_spectra.pdf")
+
+
+def shap_profile(data, outdir):
+    fig, axes = spectral_grid([f"Seed {seed}" for seed in data["seeds"]])
+    for i, ax in enumerate(axes):
+        for values, (color, style) in zip(
+            data["shap_profile"][:, i], STYLES, strict=True
+        ):
             ax.stairs(
-                values[j, pc - 1],
-                edges,
-                baseline=None,
-                color=color,
-                linestyle=linestyle,
-                lw=1.05,
-                label=f"Seed {seed}",
+                values, data["shap_edges"], baseline=None, color=color, ls=style, lw=1
             )
-            for j, (seed, (color, linestyle)) in enumerate(
-                zip(seeds, STYLES, strict=True)
+        ax.set_ylim(0, data["shap_profile"][:, i].max() * 1.18)
+    fig.supylabel("Mean absolute SHAP share per band (%)", fontsize=9.5)
+    write_pdf(fig, outdir / "shap_wavelength_profiles.pdf")
+
+
+def shap_example(data, outdir):
+    fig = plt.figure(figsize=(6.62, 3.45), layout="constrained")
+    gs = fig.add_gridspec(3, 2, height_ratios=(0.18, 1, 0.7), hspace=0.06)
+    add_legend(fig, [f"Seed {seed}" for seed in data["seeds"]])
+    values = data["shap_example"]
+    diff = values[1] - values[0]
+    a = 1.14 * np.max(np.abs(values))
+    b = 1.17 * np.max(np.abs(diff))
+    for col in range(2):
+        wave_ruler(fig.add_subplot(gs[0, col]))
+        top = fig.add_subplot(gs[1, col])
+        bottom = fig.add_subplot(gs[2, col], sharex=top)
+        for ax in (top, bottom):
+            wave_guides(ax)
+        tag(top, "ab"[col], f"PC{col + 3}")
+        tag(bottom, "cd"[col], f"PC{col + 3}")
+        for v, (color, style) in zip(values[:, col], STYLES, strict=True):
+            top.stairs(
+                v, data["shap_edges"], baseline=None, color=color, ls=style, lw=1
             )
-        ]
-        if percent:
-            ax.set_ylim(bottom=0)
-    return handles
+        bottom.stairs(
+            diff[col],
+            data["shap_edges"],
+            baseline=0,
+            fill=True,
+            facecolor=TEAL,
+            alpha=0.24,
+            linewidth=0,
+        )
+        bottom.stairs(diff[col], data["shap_edges"], baseline=None, color=TEAL, lw=0.95)
+        top.set_ylim(-a, a)
+        bottom.set_ylim(-b, b)
+        top.tick_params(labelbottom=False, labelleft=col == 0)
+        bottom.tick_params(labelleft=col == 0)
+        if col == 0:
+            top.set_ylabel("Signed SHAP\n(training PC SD)")
+            bottom.set_ylabel("Repeat − primary\n(training PC SD)")
+    fig.supxlabel(r"Rest-frame wavelength ($\AA$)", fontsize=9.5)
+    write_pdf(fig, outdir / "shap_signed_example.pdf")
 
 
-def shap_figures(root, outdir):
-    shap = root / "shap"
-    matches = json.loads((root / "seed_alignment.json").read_text())["matches"]
-    matches = sorted(matches, key=lambda match: match["primary_pc"])
-    repeat = [match["repeat_pc"] - 1 for match in matches]
-    signs = np.array([match["sign"] for match in matches])[:, None]
-    targetid = json.loads((shap / "shap_verification.json").read_text())[
-        "example_targetid"
-    ]
-    with np.load(shap / "shap_grouped.npz", allow_pickle=False) as arrays:
-        phi = arrays["phi"]
-        seeds = arrays["seeds"]
-        edges = arrays["wave_edges"]
-        case = np.flatnonzero(arrays["targetid"] == targetid).item()
-    phi[:, 1] = phi[:, 1][:, repeat] * signs
-
-    profile = np.abs(phi).mean(axis=0)
-    profile *= 100 / profile.sum(axis=-1, keepdims=True)
-    np.testing.assert_allclose(profile.sum(axis=-1), 100)
+def latent_figure(data, outdir):
     fig, axes = plt.subplots(
-        3, 2, figsize=(7.8, 5.7), sharex=True, layout="constrained"
+        2, 3, figsize=(6.62, 4.13), sharex=True, sharey=True, layout="constrained"
     )
-    handles = shap_axes(axes, profile, edges, seeds, range(1, 7), percent=True)
-    save(
-        fig,
-        outdir / "shap_wavelength_profiles.pdf",
-        handles,
-        "Mean absolute SHAP share per band (%)",
-    )
-
-    fig, axes = plt.subplots(2, 1, figsize=(7.8, 4), sharex=True, layout="constrained")
-    handles = shap_axes(axes, phi[case], edges, seeds, (3, 4))
-    save(
-        fig,
-        outdir / "shap_signed_example.pdf",
-        handles,
-        "Signed SHAP (training-set PC SD)",
-    )
-    return seeds[0]
+    x, y = data["latent_edges"]
+    for j, (_, title, palette) in enumerate(PROPERTIES):
+        for i, (key, cmap) in enumerate(
+            (("latent_medians", palette), ("latent_iqr", "Blues"))
+        ):
+            values = data[key][j]
+            valid = np.isfinite(values)
+            vmin = 0 if i else np.nanquantile(values, 0.02)
+            vmax = np.nanquantile(values, 0.98)
+            ax = axes[i, j]
+            ax.set_facecolor("#ededee")
+            mesh = ax.pcolormesh(
+                x,
+                y,
+                np.ma.masked_where(~valid, values),
+                cmap=cmap,
+                vmin=vmin,
+                vmax=vmax,
+            )
+            cbar = fig.colorbar(
+                mesh,
+                ax=ax,
+                location="top" if i == 0 else "bottom",
+                pad=0.025,
+                shrink=0.96,
+                aspect=22,
+                extend="max" if i else "both",
+            )
+            cbar.set_label(title if i == 0 else "Interquartile range", labelpad=1.5)
+            cbar.locator = MaxNLocator(4)
+            cbar.update_ticks()
+            tag(ax, "abcdef"[i * 3 + j])
+            ax.xaxis.set_major_locator(MaxNLocator(4, integer=True))
+            ax.yaxis.set_major_locator(MaxNLocator(5, integer=True))
+            if j == 0:
+                ax.set_ylabel("PC2 (training SD)")
+            if i == 1:
+                ax.set_xlabel("PC1 (training SD)")
+    write_pdf(fig, outdir / "latent_diagnostics.pdf")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("interpretation", type=Path)
     parser.add_argument(
-        "--outdir", type=Path, default=Path(__file__).parent / "figures"
+        "interpretation",
+        type=Path,
+        nargs="?",
+        help="Recompute plotted summaries from the original interpretation directory",
     )
+    parser.add_argument(
+        "--snapshot", type=Path, default=ROOT / "tables" / "figure_profiles.npz"
+    )
+    parser.add_argument(
+        "--write-snapshot",
+        action="store_true",
+        help="Replace the snapshot with recomputed summaries",
+    )
+    parser.add_argument("--tables", type=Path, default=ROOT / "tables")
+    parser.add_argument("--outdir", type=Path, default=ROOT / "figures")
     args = parser.parse_args()
+    if args.write_snapshot and args.interpretation is None:
+        parser.error("--write-snapshot requires an interpretation directory")
+    if args.interpretation is None:
+        with np.load(args.snapshot, allow_pickle=False) as snapshot:
+            data = dict(snapshot)
+    else:
+        data = collect(args.interpretation)
+        if args.write_snapshot:
+            np.savez_compressed(args.snapshot, **data)
     args.outdir.mkdir(parents=True, exist_ok=True)
     configure()
-    seed = shap_figures(args.interpretation, args.outdir)
-    decoder_figure(
-        args.interpretation / "axis_spectra.npz", args.outdir / "axis_spectra.pdf", seed
-    )
+    latent_figure(data, args.outdir)
+    decoder_figure(data, args.outdir)
+    shap_profile(data, args.outdir)
+    shap_example(data, args.outdir)
+    plot_mdg_tables(args.tables, args.outdir / "mdg_noise_and_ew.pdf")
 
 
 if __name__ == "__main__":
