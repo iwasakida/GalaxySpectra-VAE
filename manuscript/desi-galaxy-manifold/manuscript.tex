@@ -1,20 +1,21 @@
-\documentclass[11pt]{article}
-\usepackage[letterpaper,margin=0.88in]{geometry}
+\documentclass[10pt]{article}
+\usepackage[a4paper,left=21mm,right=21mm,top=20mm,bottom=22mm]{geometry}
 \usepackage[T1]{fontenc}
-\usepackage{lmodern,microtype,amsmath,amssymb,graphicx,booktabs,tabularx}
+\usepackage{newtxtext,newtxmath,microtype,amsmath,graphicx,booktabs,tabularx}
 \usepackage[font=small,labelfont=bf]{caption}
-\usepackage[dvipsnames]{xcolor}
+\usepackage{xcolor}
 \usepackage[sort&compress,numbers]{natbib}
-\usepackage[colorlinks=true,allcolors=MidnightBlue]{hyperref}
+\usepackage[colorlinks=true,allcolors=blue!45!black]{hyperref}
+\usepackage{placeins}
 \hypersetup{pdftitle={A Six-Dimensional Representation of Nearby Galaxy Spectra with DESI},pdfauthor={Daiki Iwasaki}}
-\setlength{\parskip}{0.28em}
-\setlength{\parindent}{1.15em}
+\setlength{\parskip}{.3em}
+\setlength{\parindent}{1em}
 \setcounter{topnumber}{3}
 \setcounter{totalnumber}{5}
-\renewcommand{\topfraction}{0.92}
-\renewcommand{\bottomfraction}{0.75}
-\renewcommand{\floatpagefraction}{0.72}
-\renewcommand{\textfraction}{0.07}
+\renewcommand{\topfraction}{.93}
+\renewcommand{\bottomfraction}{.75}
+\renewcommand{\floatpagefraction}{.72}
+\renewcommand{\textfraction}{.06}
 \setlength{\textfloatsep}{12pt plus 2pt minus 2pt}
 \newcommand{\AAu}{\text{\AA}}
 \newcommand{\oii}{[\mathrm{O\,II}]}
@@ -26,13 +27,14 @@
 \newcommand{\lpd}{\mathrm{LPD}}
 \title{\bfseries A Six-Dimensional Representation of Nearby Galaxy Spectra with DESI}
 \author{Daiki Iwasaki}
-\date{}
+\date{Research draft (December 2026)}
 \begin{document}
 \maketitle
-\vspace{-1.4em}
+\vspace{-1.2em}
 \begin{abstract}
 We estimate how many latent coordinates describe the normalized optical spectra of nearby galaxies and examine their physical interpretation. We fit variational autoencoders with 3, 4, 6, 8, and 16 latent dimensions to rest-frame \(3650\)--\(7300\,\AAu\) spectra from a sample of 307,276 galaxies at \(0.03\leq z<0.15\) in Data Release 1 of the Dark Energy Spectroscopic Instrument Bright Galaxy Survey. Six was the smallest tested dimension whose one-sided 95\% bootstrap upper limit met the log predictive density tolerance of \(0.005\) nat per valid bin in validation and test. Relative to the 16-dimensional validation reference, the six-dimensional model's test deficit was \(0.00024\) nat per bin (one-sided 95\% upper limit \(0.00055\)). A second training seed also met the tolerance. The median absolute \(\oii\) equivalent-width error fell from \(6.10\) to \(5.74\,\AAu\) between six and eight dimensions. The leading coordinate tracks color, 4000\,\AAu\ break strength, and specific star formation rate. Other coordinates are associated with \(\ha+\nii\) strength and line ratios sensitive to gas excitation. Grouped Shapley values show reproducible responses to the \(\oiii\) and \(\oii\) bands in the fifth and sixth coordinates, respectively. The sixth coordinate also showed the largest response to injected noise. Six coordinates describe the normalized spectra at the stated predictive tolerance and retain information about stellar populations and ionized gas. The interpretation of the higher coordinates remains sensitive to observational noise and model initialization.
 \end{abstract}
+\noindent\textbf{Key words:} galaxies: fundamental parameters --- galaxies: star formation --- methods: data analysis --- surveys
 
 \section{Introduction}
 
