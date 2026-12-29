@@ -198,6 +198,40 @@ PC6 had the largest median absolute coordinate change under noise injection in b
 
 We separately tested whether the leading local directions persist when we halve the nominal S/N of the same galaxies. In 3,600 test spectra, these directions were more stable in the two six-dimensional VAE representations than in observed flux under the same diffusion-geometry estimator (Appendix~\ref{app:mdg}). This comparison concerns the reproducibility of local directions under one controlled perturbation.
 
+\subsection{Symbolic distillation of the decoder}
+
+To complement the encoder-side SHAP attributions with an explicit decoder-side summary, we approximated the six-dimensional decoder (seed 20261218) by closed-form symbolic expressions of the standardized PCA coordinates \((x_1,\dots,x_6) \equiv (\mathrm{PC}_1,\dots,\mathrm{PC}_6)\). We restricted the fit and evaluation to the bulk galaxy manifold (\(\max_j |x_j| \leq 5\), retaining 99.3\% of training and 99.4\% of test galaxies and excluding rare low-S/N normalization outliers). On 2,048 decoded training spectra, we separated nine optical emission-line windows by linear continuum bridging from adjacent sidebands, extracted six continuum principal components, and derived ten window-local emission-line profile modes normalized to unit integrated area so that each leading mode coefficient represents integrated line flux in continuum-normalized units.
+
+We then fit each basis coefficient as a function of \((x_1,\dots,x_6)\) using PySR \citep{Cranmer2023} and selected along the Pareto front on 2,048 validation galaxies via a BIC-penalized validation MSE criterion. To keep the expressions human-readable, we restricted binary operators to \(\{+,-,\times\}\), limited unary operators to single-stage \(\tanh\), \(\mathrm{asinh}\), or \(\exp\) with nested unary compositions forbidden, and capped expression complexity at 12. Positive-skewed line-flux coefficients were modeled under an \(\mathrm{asinh}\) target transform, \(b_m = s_m \sinh[\hat{y}(x_1,\dots,x_6)]\).
+
+\begin{table}[!htbp]
+\centering
+\caption{\textbf{Low-complexity symbolic approximations of the 6D VAE decoder (seed 20261218).} Coordinates \(x_1,\dots,x_6\) denote standardized \(\mathrm{PC}_1,\dots,\mathrm{PC}_6\). Expressions were restricted to \(\{+,-,\times\}\) and non-nested single-stage unary functions with maximum complexity 12, evaluated on 2,048 held-out test galaxies (\(\max_j |x_j|\leq 5\)). For \([\mathrm{O\,I}]\,\lambda 6300\), \(\sinh(\mathrm{asinh}(\cdot))\) simplifies to the linear form shown.}
+\label{tab:symbolic_decoder}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lrrrl@{}}
+\toprule
+Spectral component & Size & Test \(R^2\) & Val \(\rho\) & Symbolic formula in \((x_1,\dots,x_6)\) \\
+\midrule
+Continuum PC1 & 11 & 0.968 & 0.988 & \(-9.757 x_1 - 3.648 x_2 + 3.648 x_5 - x_6\) \\
+Continuum PC2 & 12 & 0.967 & 0.976 & \(1.732 x_3 + x_5 - 1.732 x_6 + \tanh(x_1 - x_4)\) \\
+\(\ha+\nii\) (mode 1) & 10 & 0.989 & 0.986 & \(28.4\,\sinh\!\left(0.755 - \mathrm{asinh}(0.678 x_1 - 0.325 x_2)\right)\) \\
+\(\hb\,\lambda 4861\) & 12 & 0.989 & 0.987 & \(4.98\,\sinh\!\left(0.983 - 0.812\,\mathrm{asinh}(x_1 - 0.359 x_2 + 0.490)\right)\) \\
+\(\mathrm{H}\delta\,\lambda 4102\) & 12 & 0.985 & 0.989 & \(1.02\,\sinh\!\left(\mathrm{asinh}(0.818 x_1 - 0.215 x_2 + 0.487) - 1.058\right)\) \\
+\([\mathrm{O\,I}]\,\lambda 6300\) & 12 & 0.953 & 0.985 & \(1.1\left(-0.782 x_1 + 0.231 x_2 + 0.231 x_3 + 0.926\right)\) \\
+\(\oii\,\lambda\lambda 3727,3729\) & 10 & 0.934 & 0.974 & \(24.2\,\sinh\!\left(0.121 x_2 - 0.650\,\mathrm{asinh}(x_1) + 0.650\right)\) \\
+\([\mathrm{S\,II}]\,\lambda\lambda 6716,6731\) & 10 & 0.929 & 0.972 & \(8.46\,\sinh\!\left(0.831\,\mathrm{asinh}(-x_1 + 0.450 x_2 + 1.245)\right)\) \\
+\(\oiii\,\lambda\lambda 4959,5007\) & 10 & 0.885 & 0.931 & \(16.7\,\sinh\!\left(1.709 - 1.764\,\tanh(0.804 x_1 + 0.977)\right)\) \\
+\(\ha+\nii\) (mode 2) & 12 & 0.900 & 0.908 & \(1.285 x_1 - 2.285 x_4 + 1.285\,\tanh(x_5 + 0.849)\) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Across the 2,048 held-out test galaxies, the 16-component symbolic surrogate reproduces the exact 203,225-parameter neural decoder with an all-bin RMSE of \(0.118\) (continuum RMSE \(0.055\)), median \(|\Delta \dn| = 0.031\), median \(|\Delta\mathrm{EW}(\ha+\nii)| = 2.09\,\AAu\), and median \(|\Delta\mathrm{EW}(\oiii)| = 1.60\,\AAu\). Evaluated directly against observed DESI test spectra, its median continuum error (\(0.1906\)) and median \(|\Delta \dn|\) (\(0.114\)) are close to those of the full neural decoder (\(0.1889\) and \(0.097\); median \(|\Delta\mathrm{EW}(\ha+\nii)| = 3.40\) vs.\ \(2.63\,\AAu\)).
+
+The structure of the selected formulas (Table~\ref{tab:symbolic_decoder}) clarifies the role of each latent coordinate in the decoder and aligns with the encoder-side SHAP profiles. First, the leading continuum variation is nearly linear across the latent space (Continuum PC1, test \(R^2 = 0.968\)), whereas emission-line fluxes require a compressive \(\mathrm{asinh}\)/\(\tanh\) link to capture their exponential growth toward blue, star-forming galaxies and saturation on the quiescent side. Second, the primary Balmer and low-ionization line strengths (\(\ha+\nii\) mode~1, \(\hb\), \(\mathrm{H}\delta\), \(\oii\), and \([\mathrm{S\,II}]\)) are governed almost entirely by the \((x_1, x_2)\) plane (test \(R^2 = 0.93\)--\(0.99\)), sharing a consistent linear combination \(x_1 - (0.36\text{--}0.48)\,x_2\) that pairs continuum bluing with mass-associated nebular enhancement. Third, \(x_3\) enters as the leading term of Continuum PC2 (\(+1.732\,x_3\)) and in \([\mathrm{O\,I}]\) (and appears explicitly in \(\oiii\) when the complexity cap is relaxed to 20), while \(x_4\) is isolated as the dominant term (\(-2.285\,x_4\)) of the second \(\ha+\nii\) shape/ratio mode (test \(R^2 = 0.900\)), corroborating its \(\ha\)-band SHAP peak and partial correlation beyond PC1. Finally, \(x_5\) and \(x_6\) appear in the continuum modes and a saturating correction to \(\ha+\nii\) mode~2, but drop out of the low-complexity formulas for the primary emission-line strengths. Because these expressions are empirical surrogates in rotated PCA coordinates rather than physical laws, their exact coefficients remain specific to the training initialization, reinforcing our conclusion that the leading four coordinates carry the primary spectral structure while PC5 and PC6 sit near the continuum-refinement and noise boundary.
+
 \section{Discussion}
 
 \subsection{The predictive dimension depends on the task}
@@ -243,6 +277,7 @@ The manuscript's editorial revision used the scientific-writing guidance of Kass
 \bibitem{BGSgroups} DESI Collaboration. \emph{DESI DR1 BGS Galaxy Group Catalog}. \href{https://data.desi.lbl.gov/doc/releases/dr1/vac/bgs-groups/}{Data release documentation}.
 \bibitem{FastSpecFit} DESI Collaboration. \emph{FastSpecFit Spectral Synthesis and Emission-Line Catalog}. \href{https://data.desi.lbl.gov/doc/releases/dr1/vac/fastspecfit/}{Data release documentation}.
 \bibitem{Lundberg2017} Lundberg, S. M., \& Lee, S.-I. 2017. \emph{A Unified Approach to Interpreting Model Predictions}. \href{https://arxiv.org/abs/1705.07874}{arXiv:1705.07874}.
+\bibitem{Cranmer2023} Cranmer, M. 2023. \emph{Interpretable Machine Learning for Science with PySR and SymbolicRegression.jl}. \href{https://arxiv.org/abs/2305.01582}{arXiv:2305.01582}.
 \bibitem{Tipping1999} Tipping, M. E., \& Bishop, C. M. 1999. \emph{Probabilistic Principal Component Analysis}. \href{https://doi.org/10.1111/1467-9868.00196}{doi:10.1111/1467-9868.00196}.
 \bibitem{BPT1981} Baldwin, J. A., Phillips, M. M., \& Terlevich, R. 1981. \emph{Classification Parameters for the Emission-Line Spectra of Extragalactic Objects}. \href{https://doi.org/10.1086/130766}{doi:10.1086/130766}.
 \bibitem{Kauffmann2003} Kauffmann, G., et al. 2003. \emph{The Host Galaxies of AGN}. \href{https://arxiv.org/abs/astro-ph/0304239}{arXiv:astro-ph/0304239}.
