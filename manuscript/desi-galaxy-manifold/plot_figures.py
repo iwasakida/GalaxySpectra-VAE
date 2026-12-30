@@ -167,7 +167,8 @@ def latent_figure(data, outdir):
                 aspect=22,
                 extend="max" if i else "both",
             )
-            cbar.set_label(title if i == 0 else "Interquartile range", labelpad=1.5)
+            spread_label = "IQR (dimensionless)" if j == 0 else r"IQR ($\AA$)"
+            cbar.set_label(title if i == 0 else spread_label, labelpad=1.5)
             cbar.locator = MaxNLocator(4)
             cbar.update_ticks()
             tag(ax, "abcdef"[i * 3 + j])

@@ -28,11 +28,12 @@
 \title{\bfseries A Six-Dimensional Representation of Nearby Galaxy Spectra with DESI}
 \author{Daiki Iwasaki}
 \date{Research draft (December 2026)}
+\setlength{\emergencystretch}{2em}
 \begin{document}
 \maketitle
 \vspace{-1.2em}
 \begin{abstract}
-We estimate how many latent coordinates describe the normalized optical spectra of nearby galaxies and examine their physical interpretation. We fit variational autoencoders with 3, 4, 6, 8, and 16 latent dimensions to rest-frame \(3650\)--\(7300\,\AAu\) spectra from a sample of 307,276 galaxies at \(0.03\leq z<0.15\) in Data Release 1 of the Dark Energy Spectroscopic Instrument Bright Galaxy Survey. Six was the smallest tested dimension whose one-sided 95\% bootstrap upper limit met the log predictive density tolerance of \(0.005\) nat per valid bin in validation and test. Relative to the 16-dimensional validation reference, the six-dimensional model's test deficit was \(0.00024\) nat per bin (one-sided 95\% upper limit \(0.00055\)). A second training seed also met the tolerance. The median absolute \(\oii\) equivalent-width error fell from \(6.10\) to \(5.74\,\AAu\) between six and eight dimensions. The leading coordinate tracks color, 4000\,\AAu\ break strength, and specific star formation rate. Other coordinates are associated with \(\ha+\nii\) strength and line ratios sensitive to gas excitation. Grouped Shapley values show reproducible responses to the \(\oiii\) and \(\oii\) bands in the fifth and sixth coordinates, respectively. The sixth coordinate also showed the largest response to injected noise. Six coordinates describe the normalized spectra at the stated predictive tolerance and retain information about stellar populations and ionized gas. The interpretation of the higher coordinates remains sensitive to observational noise and model initialization.
+How many coordinates capture the variation in normalized optical galaxy spectra? We compared variational autoencoders on DESI Bright Galaxy Survey spectra from 307,276 nearby galaxies. Six was the smallest tested dimension that met our predictive tolerance in validation and test. On 4,096 held-out spectra, the six-dimensional model fell short of the 16-dimensional reference by 0.00024 nat per valid wavelength bin (one-sided 95\% upper limit, 0.00055) against a tolerance of 0.005. Eight coordinates met the additional emission-line criteria. The leading coordinate tracks the 4000\,\AAu\ break and specific star formation rate. Higher coordinates retain oxygen-line information, but the sixth responds most strongly to injected noise. The dimension required therefore depends on the spectral feature and the desired precision.
 \end{abstract}
 \noindent\textbf{Key words:} galaxies: fundamental parameters --- galaxies: star formation --- methods: data analysis --- surveys
 
@@ -159,7 +160,7 @@ Figure~\ref{fig:latent-diagnostics} places these observed spectral diagnostics o
 \begin{figure}[!htbp]
 \centering
 \includegraphics[width=0.96\textwidth]{figures/latent_diagnostics.pdf}
-\caption{\textbf{Observed spectral diagnostics across PC1 and PC2.} Panels (a)--(c) give the cell medians of \(\dn\), \(\ha+\nii\) equivalent width (EW), and \(\oiii\,5007\) EW for seed 20261218. Panels (d)--(f) show the corresponding interquartile ranges. Coordinates are measured in training-set standard deviations. The window spans the 1st--99th percentiles of each test coordinate and contains 29,555 of the 30,624 test galaxies. The grid has \(18\times18\) equal-width cells. Gray cells have fewer than 20 valid measurements for the plotted diagnostic. Color-scale limits clip only the displayed color.}
+\caption{\textbf{Observed spectral diagnostics across PC1 and PC2.} Panels (a)--(c) give the cell medians of \(\dn\), \(\ha+\nii\) equivalent width (EW), and \(\oiii\,5007\) EW for seed 20261218. Panels (d)--(f) show the corresponding interquartile ranges, dimensionless for the break and in angstroms for both equivalent widths. Coordinates are measured in training-set standard deviations. The window spans the 1st--99th percentiles of each test coordinate and contains 29,555 of the 30,624 test galaxies. The grid has \(18\times18\) equal-width cells. Gray cells have fewer than 20 valid measurements for the plotted diagnostic. Color-scale limits clip only the displayed color.}
 \label{fig:latent-diagnostics}
 \end{figure}
 
@@ -198,7 +199,7 @@ PC6 had the largest median absolute coordinate change under noise injection in b
 
 We separately tested whether the leading local directions persist when we halve the nominal S/N of the same galaxies. In 3,600 test spectra, these directions were more stable in the two six-dimensional VAE representations than in observed flux under the same diffusion-geometry estimator (Appendix~\ref{app:mdg}). This comparison concerns the reproducibility of local directions under one controlled perturbation.
 
-\subsection{Symbolic distillation of the decoder}
+\subsection{Compact formulas approximate a single fitted decoder}
 
 To complement the encoder-side SHAP attributions with an explicit decoder-side summary, we approximated the six-dimensional decoder (seed 20261218) by closed-form symbolic expressions of the standardized PCA coordinates \((x_1,\dots,x_6) \equiv (\mathrm{PC}_1,\dots,\mathrm{PC}_6)\). We restricted the fit and evaluation to the bulk galaxy manifold (\(\max_j |x_j| \leq 5\), retaining 99.3\% of training and 99.4\% of test galaxies and excluding rare low-S/N normalization outliers). On 2,048 decoded training spectra, we separated nine optical emission-line windows by linear continuum bridging from adjacent sidebands, extracted six continuum principal components, and derived ten window-local emission-line profile modes normalized to unit integrated area so that each leading mode coefficient represents integrated line flux in continuum-normalized units.
 
